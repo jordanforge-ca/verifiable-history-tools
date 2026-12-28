@@ -1,0 +1,2 @@
+# Keep exact bytes in test cases so Git never changes line endings.
+test-cases/** -text
