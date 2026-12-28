@@ -1,0 +1,23 @@
+{
+  "description": "The second DID lists its own key. It still cannot take the history over.",
+  "expected": {
+    "changes": "no",
+    "publisher": "no",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl",
+      "did-other.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A second DID adds a version to a history started with an unlisted key",
+  "warnings": []
+}

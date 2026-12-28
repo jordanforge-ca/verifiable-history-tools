@@ -1,5 +1,5 @@
 {
-  "description": "Every later key is listed. The provisional rule still says no.",
+  "description": "Every later key is listed. The answer is still no: no later entry can take over.",
   "expected": {
     "changes": "no",
     "publisher": "no",
