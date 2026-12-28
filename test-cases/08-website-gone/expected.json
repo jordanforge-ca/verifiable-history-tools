@@ -1,0 +1,26 @@
+{
+  "description": "No website and no current key is used. The DID has since removed the signing key.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "yes",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2036-12-01T00:00:00Z",
+    "want": "1.1"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "Saved files checked years later, after keys were replaced",
+  "warnings": [
+    "signing-time-unconfirmed",
+    "signing-key-since-removed"
+  ]
+}

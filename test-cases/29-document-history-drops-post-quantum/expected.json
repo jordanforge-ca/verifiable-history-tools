@@ -1,0 +1,24 @@
+{
+  "description": "Entry 2 has only an Ed25519 proof after ML-DSA, so it is refused.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "cant_tell",
+    "version": "cant_tell",
+    "what": "cant_tell"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A document history that drops the post-quantum signature",
+  "warnings": [
+    "history-has-invalid-entries"
+  ]
+}

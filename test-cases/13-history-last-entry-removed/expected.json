@@ -1,0 +1,22 @@
+{
+  "description": "This cannot be detected from the file. So latest must stay 'can't tell'.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A history with the newest entry cut off",
+  "warnings": []
+}

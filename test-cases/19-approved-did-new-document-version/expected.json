@@ -1,0 +1,25 @@
+{
+  "description": "Approvers cover DID changes, not documents, so no new approval is needed.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "didWitnesses": [
+      "did-witness.json"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A DID with approvers, and a document version signed with a document key",
+  "warnings": []
+}

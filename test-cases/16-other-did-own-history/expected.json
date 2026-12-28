@@ -1,0 +1,22 @@
+{
+  "description": "The history verifies, but the real DID never listed the signing key.",
+  "expected": {
+    "changes": "no",
+    "publisher": "no",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "Another DID makes its own history that names the real DID",
+  "warnings": []
+}

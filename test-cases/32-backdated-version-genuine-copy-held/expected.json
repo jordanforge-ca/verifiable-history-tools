@@ -1,0 +1,27 @@
+{
+  "description": "Two copies that both verify but differ show a fork. This needs the second copy.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "cant_tell",
+    "version": "cant_tell",
+    "what": "cant_tell"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z",
+    "otherHistories": [
+      "other-doc.jsonl"
+    ]
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The same forgery, when the reader also holds the genuine history",
+  "warnings": [
+    "history-forked"
+  ]
+}

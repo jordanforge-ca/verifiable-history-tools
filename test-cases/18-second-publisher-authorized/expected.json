@@ -1,0 +1,26 @@
+{
+  "description": "The version is attributed to the second DID, with a warning that the publisher changed.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "publisherDid": "did:webvh:QmZnT5vvF3KAKGCtT74211eymhL5dVtvChnGh8pZ1kvnxe:other.example",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl",
+      "did-other.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A second DID the publisher authorized adds a version",
+  "warnings": [
+    "publisher-changed"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "description": "The copy still matches the history, but nothing shows the DID listed the key.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "no",
+    "version": "no",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2036-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "Years later, but the DID history was not saved",
+  "warnings": []
+}

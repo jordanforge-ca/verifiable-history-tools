@@ -1,0 +1,24 @@
+{
+  "description": "The Ed25519-only DID entry is refused, so the key it added does not count.",
+  "expected": {
+    "changes": "no",
+    "publisher": "no",
+    "savedFiles": "cant_tell",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A DID history that drops the post-quantum signature",
+  "warnings": [
+    "did-history-has-invalid-entries"
+  ]
+}

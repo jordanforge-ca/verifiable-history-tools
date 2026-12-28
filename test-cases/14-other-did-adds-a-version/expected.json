@@ -1,0 +1,25 @@
+{
+  "description": "Its key was never authorized, so the entry is refused.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "cant_tell",
+    "version": "cant_tell",
+    "what": "cant_tell"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl",
+      "did-other.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "Another DID adds a version to a real history",
+  "warnings": [
+    "history-has-invalid-entries"
+  ]
+}
