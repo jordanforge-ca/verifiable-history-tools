@@ -67,8 +67,14 @@ A related case needs no backdating. A saved DID history that stops before a key
 was removed makes the removed key look current. The saved file alone cannot
 show that it was cut short.
 
-These and two other choices are in [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md). All
-three choices are provisional.
+This question is still open. So is how a document should name its DID. Both
+have provisional rules. See [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md).
+
+## The rule for the first entry
+
+This one is decided. The DID must exist first. It must already list the key
+that signs the history's first entry. No later entry can take over a history
+started with an unlisted key. "First" goes by the signers' own claimed dates.
 
 ## Specifications followed
 

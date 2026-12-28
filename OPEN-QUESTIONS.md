@@ -1,8 +1,58 @@
-# Open questions
+# Open and decided questions
 
-Three things no specification settles. **Nothing here is decided.** Each choice
-is one rule in [`crates/core/src/policy.rs`](crates/core/src/policy.rs) that can
-be replaced.
+Three things no specification settles. One is now decided. Two are still open.
+
+| Question | Status |
+|---|---|
+| 1. How does a document name its DID? | Open. Provisional choice. |
+| 2. Who signs the first entry? | **Decided.** |
+| 3. A stolen old key that backdates | Open. Provisional behaviour. |
+
+Each has one named rule in
+[`crates/core/src/policy.rs`](crates/core/src/policy.rs).
+
+# Decided
+
+## Question 2. Who signs the first entry?
+
+**The rule:**
+
+- The DID must exist first.
+- It must already list, under `assertionMethod`, the key that signs the
+  document history's first entry.
+- "Already" means in the DID document as it stood at the first entry's date.
+  A DID entry with that same date and time counts. One second later does not.
+- A key removed before that date does not count.
+- No later entry can take over a history started with an unlisted key. Adding
+  the key to the DID afterwards does not help. A second DID cannot adopt it.
+
+The rule is `first_key_listed_before_history`.
+
+**Dates are still the signer's own claims.** "Before" is checked against
+claimed dates only. It does not show what really happened first. See
+question 3.
+
+**What this means in practice:**
+
+- A publisher who starts a history with an unlisted key cannot repair it. They
+  must start a new history, with a new identifier.
+- VH Log never lets the first key sign again. So a publisher's DID must list at
+  least two keys before the history starts: the first, and the next.
+- If the DID history needed to check the first key is missing, the answer is
+  "can't tell".
+
+| Case | Situation | Publisher answer |
+|---|---|---|
+| 22 | The DID never lists the first key | no |
+| 42 | The DID adds the first key later | no |
+| 43 | The DID adds it at the same claimed time | yes |
+| 44 | The DID adds it one second later | no |
+| 45 | The DID is created after the first entry | no |
+| 46, 47 | A second DID tries to take over | no |
+
+# Still open
+
+**Nothing in this part is decided.**
 
 ## Question 1. How does a document name its DID?
 
@@ -21,26 +71,6 @@ be replaced.
 
 **Still open:** other tools will not know this property. A standard way to name
 the DID is needed.
-
-## Question 2. Who signs the first entry?
-
-The first entry fixes the history's identifier. If the DID never listed that
-key, is the history still the DID's?
-
-**Provisional choice:** no. The DID must list the key that signed the first
-entry too, on the date of that entry.
-
-**What the tests show:**
-
-- **The failing case (22):** every later entry is signed by a listed key, and
-  the answer is still "no". A publisher who starts a history with an unlisted
-  key can never repair it. They must start a new history, with a new
-  identifier.
-- VH Log never lets the first key sign again. So a publisher's DID must list at
-  least two keys before the history starts: the first, and the next.
-
-**Still open:** this is strict. Another rule could let a later entry, signed by
-a listed key, adopt the history.
 
 ## Question 3. A stolen old key that backdates
 
