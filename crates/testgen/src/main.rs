@@ -266,6 +266,7 @@ async fn main() -> std::io::Result<()> {
     cases.extend(algorithms().await);
     cases.extend(backdating().await);
     cases.extend(hostile_did_histories().await);
+    cases.extend(first_key_rule().await);
     for case in &cases {
         case.write(&root)?;
     }
@@ -745,7 +746,7 @@ async fn did_rules() -> Vec<Case> {
     cases.push(Case::new(
         "22-first-key-not-listed",
         "A first entry signed by a key the DID does not list",
-        "Every later key is listed. The provisional rule still says no.",
+        "Every later key is listed. The answer is still no: no later entry can take over.",
         &s.v10,
         s.log.jsonl(),
         s.did.jsonl(),
@@ -1226,4 +1227,151 @@ async fn hostile_did_histories() -> Vec<Case> {
         .expect("publisherDid", republisher.id.as_str())
         .warns(&["copy-names-another-history"]),
     ]
+}
+
+/// The decided rule: the DID exists first and already lists the first key.
+async fn first_key_rule() -> Vec<Case> {
+    let k0 = Key::ml_dsa("document key 0");
+    let k1 = Key::ml_dsa("document key 1");
+    let controller = Key::ml_dsa("DID update key");
+    let mut cases = Vec::new();
+
+    for (name, title, description, created, added, five) in [
+        (
+            "42-first-key-added-to-did-later",
+            "The DID adds the first key after the history has started",
+            "Listing the key afterwards does not repair the history.",
+            "2025-01-05T09:00:00Z",
+            Some("2025-02-01T09:00:00Z"),
+            "y?nny",
+        ),
+        (
+            "43-first-key-added-at-the-same-time",
+            "The DID adds the first key at the same claimed time as the first entry",
+            "On or before counts, so the same second is enough.",
+            "2025-01-05T09:00:00Z",
+            Some("2025-01-10T09:00:00Z"),
+            "y?yyy",
+        ),
+        (
+            "44-first-key-added-one-second-later",
+            "The DID adds the first key one second after the first entry",
+            "Claimed times are compared to the second, not only the day.",
+            "2025-01-05T09:00:00Z",
+            Some("2025-01-10T09:00:01Z"),
+            "y?nny",
+        ),
+        (
+            "45-did-created-after-first-entry",
+            "The DID's own history starts after the document history",
+            "The DID must exist first.",
+            "2025-01-12T09:00:00Z",
+            None,
+            "y?nny",
+        ),
+    ] {
+        let listed: &[&Key] = if added.is_some() { &[&k1] } else { &[&k0, &k1] };
+        let mut did = Did::create(
+            created,
+            Version::V1_1,
+            PUBLISHER,
+            &controller,
+            listed,
+            Style::Reference,
+            None,
+        )
+        .await;
+        if let Some(at) = added {
+            did.update(at, &controller, &[&k0, &k1], None).await;
+        }
+        let id = did.id.clone();
+        let mut log = Log::start("2025-01-10T09:00:00Z", draft(&id), &[&k1], json!({}), &k0).await;
+        let v10 = text(&log.scid, "1.0", "Check the widget before use.");
+        log.append(
+            "2025-01-15T09:00:00Z",
+            record(&id, "1.0", "final", &v10),
+            json!({}),
+            &k1,
+        )
+        .await;
+        cases.push(Case::new(
+            name,
+            title,
+            description,
+            &v10,
+            log.jsonl(),
+            did.jsonl(),
+            five,
+        ));
+    }
+
+    // A second DID, which does list its key, tries to take the history over.
+    let other_key = Key::ml_dsa("other party document key");
+    let other_controller = Key::ml_dsa("other party DID update key");
+    let publisher = Did::create(
+        "2025-01-05T09:00:00Z",
+        Version::V1_1,
+        PUBLISHER,
+        &controller,
+        &[&k1],
+        Style::Reference,
+        None,
+    )
+    .await;
+    let other = Did::create(
+        "2025-01-02T09:00:00Z",
+        Version::V1_1,
+        "other.example",
+        &other_controller,
+        &[&other_key],
+        Style::Reference,
+        None,
+    )
+    .await;
+    let mut log = Log::start(
+        "2025-01-10T09:00:00Z",
+        draft(&publisher.id),
+        &[&k1],
+        json!({}),
+        &k0,
+    )
+    .await;
+    log.append(
+        "2025-01-15T09:00:00Z",
+        draft(&publisher.id),
+        json!({ "nextKeyHashes": [other_key.hash()] }),
+        &k1,
+    )
+    .await;
+    let taken = text(&log.scid, "1.1", "Check the plug before use.");
+    log.append(
+        "2025-02-01T09:00:00Z",
+        record(&other.id, "1.1", "final", &taken),
+        json!({}),
+        &other_key,
+    )
+    .await;
+    cases.push(
+        Case::new(
+            "46-another-did-cannot-take-over",
+            "A second DID adds a version to a history started with an unlisted key",
+            "The second DID lists its own key. It still cannot take the history over.",
+            &taken,
+            log.jsonl(),
+            publisher.jsonl(),
+            "y?nny",
+        )
+        .file("did-other.jsonl", other.jsonl())
+        .input("didHistories", json!(["did.jsonl", "did-other.jsonl"])),
+    );
+    cases.push(Case::new(
+        "47-take-over-without-the-second-did-history",
+        "The same, without the second DID's history",
+        "The unlisted first key already settles it, so the answer is no, not can't tell.",
+        &taken,
+        log.jsonl(),
+        publisher.jsonl(),
+        "y?nnn",
+    ));
+    cases
 }

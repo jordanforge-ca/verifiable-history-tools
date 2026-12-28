@@ -5,7 +5,7 @@ use serde_json::Value;
 use crate::did_history::{DidHistory, Listing};
 use crate::docvh::{self, DocVh, Register};
 use crate::keys;
-use crate::policy::{Policies, Signing};
+use crate::policy::{Policies, Signing, first_key_listed_before_history};
 use crate::report::{Answer, Change, CopyInfo, Finding, Questions, Report, Warning};
 use crate::time::{self, Time};
 use crate::vhlog::{self, Entry, Log};
@@ -441,6 +441,10 @@ fn publisher(
             None,
         );
     };
+    let first_entry = first_key_listed_before_history(&links[0].listing);
+    if let Some((Answer::No, why)) = &first_entry {
+        return (Finding::no(why.clone()), None);
+    }
     let link = &links[index];
     let Some(did) = &link.did else {
         return (Finding::cant_tell("the version record names no DID"), None);
@@ -461,12 +465,10 @@ fn publisher(
         Listing::Listed => {}
     }
 
-    // Open question 2.
-    let first = &links[0];
-    if let Some((answer, why)) = policies.first_entry.limit(&first.listing) {
+    if let Some((answer, why)) = first_entry {
         return (Finding::new(answer, why), None);
     }
-    if first.did.as_ref() != Some(did) {
+    if links[0].did.as_ref() != Some(did) {
         warnings.push(Warning::new(
             "publisher-changed",
             "The history was started under a different DID. Nothing here shows the two are connected.",

@@ -1,5 +1,8 @@
-//! The three questions no specification answers yet. Each is one replaceable
-//! rule. **All three choices are provisional.** See `OPEN-QUESTIONS.md`.
+//! The rules no specification gives. See `OPEN-QUESTIONS.md`.
+//!
+//! Two questions are still open, and their rules are **provisional** and
+//! replaceable: [`PublisherNaming`] and [`BackdatingRule`]. One is decided:
+//! [`first_key_listed_before_history`].
 
 use serde_json::Value;
 
@@ -25,24 +28,24 @@ impl PublisherNaming for PublisherProperty {
     }
 }
 
-/// Open question 2: who signs the first entry?
-pub trait FirstEntryRule {
-    /// What the first entry's signer means for the whole history. `None` means
-    /// it does not limit the answer.
-    fn limit(&self, first: &Listing) -> Option<(Answer, String)>;
-}
-
-/// Provisional: the DID must list the key that signed the first entry too.
-pub struct RequireFirstKeyListed;
-
-impl FirstEntryRule for RequireFirstKeyListed {
-    fn limit(&self, first: &Listing) -> Option<(Answer, String)> {
-        let prefix = "the first entry of the history was not signed by a key the DID listed";
-        match first {
-            Listing::Listed => None,
-            Listing::NotListed(why) => Some((Answer::No, format!("{prefix}: {why}"))),
-            Listing::CannotTell(why) => Some((Answer::CantTell, format!("{prefix}: {why}"))),
-        }
+/// **Decided** (this was open question 2). The DID must exist first and must
+/// already list, under `assertionMethod`, the key that signs the history's first
+/// entry. No later entry can take over a history started with an unlisted key.
+///
+/// `first` is the lookup of that key in the DID document as it stood at the
+/// first entry's date. A DID entry with that same time counts. Both dates are
+/// the signers' own claims.
+///
+/// `None` means the rule does not limit the answer to "which DID published it?".
+pub fn first_key_listed_before_history(first: &Listing) -> Option<(Answer, String)> {
+    let prefix = "the first entry of the history was not signed by a key the DID already listed, and no later entry can change that";
+    match first {
+        Listing::Listed => None,
+        Listing::NotListed(why) => Some((Answer::No, format!("{prefix}: {why}"))),
+        Listing::CannotTell(why) => Some((
+            Answer::CantTell,
+            format!("the first entry of the history cannot be checked: {why}"),
+        )),
     }
 }
 
@@ -128,7 +131,6 @@ impl BackdatingRule for DistrustReplacedKeys {
 
 pub struct Policies {
     pub naming: Box<dyn PublisherNaming>,
-    pub first_entry: Box<dyn FirstEntryRule>,
     pub backdating: Box<dyn BackdatingRule>,
 }
 
@@ -136,7 +138,6 @@ impl Default for Policies {
     fn default() -> Self {
         Policies {
             naming: Box::new(PublisherProperty),
-            first_entry: Box::new(RequireFirstKeyListed),
             backdating: Box::new(WarnOnly),
         }
     }
