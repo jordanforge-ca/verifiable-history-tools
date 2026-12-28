@@ -253,10 +253,10 @@ fn short(value: &str) -> String {
     match value {
         "cant_tell" => "can't tell".to_string(),
         v if v.starts_with("did:") || v.len() > 30 => {
-            let head: String = v.chars().take(18).collect();
+            let head: String = v.chars().take(8).collect();
             let tail: String = v
                 .chars()
-                .skip(v.chars().count().saturating_sub(18))
+                .skip(v.chars().count().saturating_sub(11))
                 .collect();
             format!("{head}…{tail}")
         }

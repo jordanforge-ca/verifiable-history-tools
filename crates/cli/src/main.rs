@@ -12,7 +12,7 @@ use vh_core::check::{CheckInput, Evidence, Want};
 use vh_core::policy::{DistrustReplacedKeys, Policies};
 use vh_core::time::{self, Time};
 use vh_core::vhlog::{self, NoExtension};
-use vh_core::{Report, check};
+use vh_core::{Answer, Report, check};
 
 #[derive(Parser)]
 #[command(
@@ -234,7 +234,13 @@ fn print_report(report: &Report) {
         ),
     ] {
         println!("{question}");
-        println!("   {}: {}\n", finding.answer, finding.reason);
+        // A "yes" about the publisher must never be read without its limit.
+        let limit = if std::ptr::eq(finding, &q.publisher) && finding.answer == Answer::Yes {
+            " (signing time NOT confirmed)"
+        } else {
+            ""
+        };
+        println!("   {}{limit}: {}\n", finding.answer, finding.reason);
     }
     if let Some(copy) = &report.copy {
         println!(
