@@ -1,11 +1,129 @@
 # verifiable-history-tools
 
-**Experimental.** This project tests one question with real software: can a DID be reliably linked to a Markdown document that has its own verifiable history?
+**Experimental. Do not rely on it for real decisions.**
 
-It uses draft specifications (`VH Log 0.1`, `doc-vh`, and `did:webvh:1.1`) and experimental post-quantum signatures (`ML-DSA-44`). It is not ready for production use.
+This tests one question with real software: can a DID be reliably linked to a
+Markdown document that has its own history of versions?
 
-This is an independent experiment. Neither the Decentralized Identity Foundation nor the authors of any libraries used here endorse this repository.
+Mostly yes, but **not against a stolen old key**. See [what is not solved](#what-is-not-solved).
+
+## See every test case
+
+You need [rustup](https://rustup.rs). It installs the right Rust version itself.
+
+```sh
+cargo run -p vh -- test
+```
+
+It prints every case with the expected and the actual answer. A case that is
+not solved says **OPEN**. It never counts as passing.
+
+## The five questions
+
+The checker answers each one on its own: **yes**, **no** or **can't tell**,
+with a reason. There is no single "verified" result.
+
+1. What is it? Is this a true copy of a recorded version?
+2. Which version is it? Is it the latest, or the one that applied on a date?
+3. Which DID published it?
+4. What changed, and which DID signed each change?
+5. Can all of this be checked from saved files, years later?
+
+"Latest" is **can't tell** when you only have saved files. They cannot show
+that nothing newer exists.
+
+## Check a file
+
+Put these files in one folder: the document, `doc.jsonl` (its history) and
+`did.jsonl` (the DID history). Add `doc-witness.json` and `did-witness.json` if
+approvals are used. Then:
+
+```sh
+cargo run -p vh -- check path/to/document.md
+cargo run -p vh -- check path/to/document.md --date 2025-04-01
+cargo run -p vh -- check path/to/document.md --want 1.0 --json
+```
+
+`--help` lists the other options. The tool never uses the network.
+
+## What it does not tell you
+
+- Who is behind a DID.
+- Whether it is the DID you expected.
+- Whether the document is true.
+- That the publisher wrote it, or was first. Anyone can record any file in
+  their own history under their own DID.
+
+Also out of scope: credentials, communities, hosting and a website. There is no
+publishing tool yet.
+
+## What is not solved
+
+Someone who steals an old signing key can write entries and date them back to
+when the key was still listed. The checker then says the DID published them. It
+warns that it cannot confirm when they were signed. A warning is not a fix.
+
+A related case needs no backdating. A saved DID history that stops before a key
+was removed makes the removed key look current. The saved file alone cannot
+show that it was cut short.
+
+These and two other choices are in [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md). All
+three choices are provisional.
+
+## Specifications followed
+
+| Specification | Exact version |
+|---|---|
+| [VH Log 0.1](https://github.com/decentralized-identity/vhlog) and its `doc-vh` example | commit `d77b7f180788a08d65c539dd36c99d97cb8fd89f` |
+| [did:webvh 1.0](https://identity.foundation/didwebvh/v1.0/) | as published |
+| did:webvh 1.1 with ML-DSA | [pull request #324](https://github.com/decentralized-identity/didwebvh/pull/324), commit `7b75cfea161c127f4bc69e007a77632d1fde3c9a` |
+
+**Read this about did:webvh 1.1.** When this was written, the published 1.1
+draft did not yet allow ML-DSA. That text was only in an open pull request. It
+may change or be rejected. The library used here follows it.
+
+The VH Log draft also says not to implement against it before it reaches Draft
+status. This is an experiment, not a product.
+
+ML-DSA-44 is the default for the DID and the document. Ed25519 also works, so
+did:webvh 1.0 DIDs work.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `crates/core` | The checker. No file or network access. Builds for WebAssembly. |
+| `crates/cli` | The `vh` command. |
+| `crates/testgen` | A small signer that writes the test files. |
+| `test-cases` | One folder per case. Format: [test-cases/README.md](test-cases/README.md). |
+
+DID history is checked by `didwebvh-rs`. Signatures are checked by
+`affinidi-data-integrity`. Both are pinned to 0.11.1. The VH Log and `doc-vh`
+rules are written in this repository.
+
+## Test keys
+
+**The test keys are made from fixed public labels. Anyone can recreate them.
+Never use them for real.** The repository holds no other keys or secrets.
+
+## Working on it
+
+```sh
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo check -p vh-core --target wasm32-unknown-unknown
+cargo run -p vh-testgen   # rewrites test-cases/ (not the VH Log example)
+```
+
+Rewriting the test files changes their signatures. The expected answers stay
+the same.
+
+## No endorsement
+
+Neither the Decentralized Identity Foundation nor the authors of any libraries
+used here endorse this repository.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+[Apache 2.0](LICENSE).
