@@ -6,6 +6,7 @@
 //!
 //! **Experimental.** It follows drafts that may change.
 
+pub mod address;
 pub mod check;
 pub mod did_history;
 pub mod docvh;
@@ -15,6 +16,7 @@ pub mod report;
 pub mod time;
 pub mod vhlog;
 
+pub use address::{AddressInput, AddressReport, AtAddress, check_at_address};
 pub use check::{CheckInput, Evidence, Want, check};
 pub use policy::Policies;
 pub use report::{Answer, Report};

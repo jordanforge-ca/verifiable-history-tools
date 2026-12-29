@@ -46,6 +46,27 @@ cargo run -p vh -- check path/to/document.md --want 1.0 --json
 
 `--help` lists the other options. The tool never uses the network.
 
+## Check at the publisher's address
+
+`vh check` uses saved files only. `vh address` asks something else: does the
+publisher's own address hold this file?
+
+1. The document's text names its DID and its history.
+2. The DID gives the address. An address that came with a copy is ignored.
+3. You fetch the DID history and the document history from there, into a folder.
+4. If the address can't be reached, or doesn't hold this exact file, the answer
+   is **can't tell**. It is not confirmed.
+
+```sh
+cargo run -p vh -- address path/to/document.md     # shows which DID and address
+cargo run -p vh -- address path/to/document.md --at-address path/to/fetched
+cargo run -p vh -- test address-cases
+```
+
+A stolen signing key is then not enough to pass off a false copy. The thief
+must control the website too. See [what it does and doesn't
+stop](OPEN-QUESTIONS.md#checking-at-the-publishers-address).
+
 ## What it does not tell you
 
 - Who is behind a DID.
@@ -66,6 +87,9 @@ warns that it cannot confirm when they were signed. A warning is not a fix.
 A related case needs no backdating. A saved DID history that stops before a key
 was removed makes the removed key look current. The saved file alone cannot
 show that it was cut short.
+
+Checking [at the publisher's address](#check-at-the-publishers-address) stops
+both, unless the website is taken over too. It can't be done from saved files.
 
 This question is still open. So is how a document should name its DID. Both
 have provisional rules. See [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md).
@@ -102,6 +126,7 @@ did:webvh 1.0 DIDs work.
 | `crates/cli` | The `vh` command. |
 | `crates/testgen` | A small signer that writes the test files. |
 | `test-cases` | One folder per case. Format: [test-cases/README.md](test-cases/README.md). |
+| `address-cases` | The same, for the check at the publisher's address. |
 | `site` | The web page: the goal, the open questions and a few cases. |
 
 DID history is checked by `didwebvh-rs`. Signatures are checked by
@@ -120,7 +145,7 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo check -p vh-core --target wasm32-unknown-unknown
-cargo run -p vh-testgen   # rewrites test-cases/ (not the VH Log example)
+cargo run -p vh-testgen   # rewrites test-cases/ and address-cases/ (not the VH Log example)
 ```
 
 Rewriting the test files changes their signatures. The expected answers stay

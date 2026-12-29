@@ -1,0 +1,17 @@
+{
+  "description": "Not solved. The version is genuine, but nothing there shows that a later one exists.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "yes"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "openQuestion": "question 3",
+  "status": "open",
+  "title": "The website is broken into and serves old files, so an old version looks newest",
+  "warnings": []
+}

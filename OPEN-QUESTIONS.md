@@ -31,6 +31,9 @@ Each has one named rule in
 **Still open:** other tools will not know this property. A standard way to name
 the DID is needed.
 
+The check at the publisher's address also needs the DID in the document's own
+text. For now that is a line starting `Published by: `. It is provisional too.
+
 ## Question 2. Who signs the first entry?
 
 **Decided.** The DID comes before the document, so the link holds from the
@@ -123,6 +126,34 @@ existed, from someone other than the signer:
 The checker takes extra evidence as a list (`Evidence` in
 [`check.rs`](crates/core/src/check.rs)). A new kind can be added without
 changing how the checker is called. A backdating rule gets to read it.
+
+## Checking at the publisher's address
+
+`vh address` is one partial answer to question 3. It believes only what the
+publisher's own address returns. The DID gives that address. The steps are in
+the [README](README.md#check-at-the-publishers-address).
+
+| What the thief has | A false copy is confirmed? | [Case](address-cases) |
+|---|---|---|
+| No key | no | 05 |
+| A stolen old key | no | 06, 07, 08 |
+| The signing key in use now | no | 09 |
+| The website, but no key | no | 11 |
+| The website **and** a signing key | **yes. Not solved.** | 17 |
+
+So a publisher should keep its signing key off its web server.
+
+**What it costs:** a genuine copy is not confirmed when the address can't be
+reached (case 03). This check does not replace checking from saved files.
+
+**Also not solved:** a website that is broken into can serve old files. An old
+version then looks like the newest (case 18).
+
+**Left out:**
+
+- Fetching. The tool reads files you fetched. It can't tell how old they are.
+- Where a document's history sits under a DID's address. No specification says.
+  The tool looks at every history in the folder it is given.
 
 # When the DID history given is out of date
 

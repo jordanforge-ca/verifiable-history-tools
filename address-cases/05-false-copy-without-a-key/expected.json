@@ -1,0 +1,19 @@
+{
+  "description": "The files with the copy are ignored. The address does not hold it.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "heldDidHistories": [
+      "carried/did.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A false copy made without any of the publisher's keys",
+  "warnings": []
+}

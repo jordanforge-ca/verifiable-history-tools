@@ -10,9 +10,10 @@ use std::time::SystemTime;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use vh_core::check::{CheckInput, Evidence, Want};
 use vh_core::policy::{DistrustReplacedKeys, Policies};
+use vh_core::report::{Finding, Warning};
 use vh_core::time::{self, Time};
 use vh_core::vhlog::{self, NoExtension};
-use vh_core::{Answer, Report, check};
+use vh_core::{AddressInput, AddressReport, Answer, AtAddress, Report, check, check_at_address};
 
 #[derive(Parser)]
 #[command(
@@ -29,6 +30,8 @@ struct Cli {
 enum Command {
     /// Answer the five questions about one file.
     Check(CheckArgs),
+    /// Check a file against what its publisher's address returned.
+    Address(AddressArgs),
     /// Check a file as a plain VH Log, with no rules about its state.
     Vhlog {
         history: PathBuf,
@@ -37,7 +40,7 @@ enum Command {
         #[arg(long)]
         now: Option<String>,
     },
-    /// Run every test case and show expected and actual answers.
+    /// Run the test cases in a folder and show expected and actual answers.
     Test {
         /// Folder holding one folder per case.
         #[arg(default_value = "test-cases")]
@@ -82,6 +85,29 @@ struct CheckArgs {
     /// What to do about a key the DID has since removed. Both are provisional.
     #[arg(long, value_enum, default_value_t = Backdating::Warn)]
     backdating_rule: Backdating,
+    /// Print the result as JSON.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Args)]
+struct AddressArgs {
+    /// The copy to check. Its text names its DID and its history.
+    file: PathBuf,
+    /// Folder holding what was just fetched from the publisher's address:
+    /// did.jsonl, and one or more document histories (*.jsonl). Leave it out
+    /// if the address could not be reached.
+    #[arg(long)]
+    at_address: Option<PathBuf>,
+    /// A DID history you already have. May be repeated.
+    #[arg(long)]
+    held_did_history: Vec<PathBuf>,
+    /// Default: text/markdown for .md files.
+    #[arg(long)]
+    media_type: Option<String>,
+    /// Treat this as the current time.
+    #[arg(long)]
+    now: Option<String>,
     /// Print the result as JSON.
     #[arg(long)]
     json: bool,
@@ -132,6 +158,72 @@ impl Files {
             policies,
         )
     }
+}
+
+/// What was fetched from a publisher's address, saved as files.
+pub struct Fetched {
+    did_history: Vec<u8>,
+    did_witness: Option<Vec<u8>>,
+    /// Each document history, with its witness proofs if it has any.
+    histories: Vec<(Vec<u8>, Option<Vec<u8>>)>,
+}
+
+impl Fetched {
+    /// Reads did.jsonl, did-witness.json, and each other NAME.jsonl with its
+    /// NAME-witness.json.
+    pub fn load(folder: &Path) -> Result<Self, String> {
+        let optional = |name: &str| {
+            let path = folder.join(name);
+            path.exists().then(|| read(&path)).transpose()
+        };
+        let mut names: Vec<String> = fs::read_dir(folder)
+            .map_err(|e| format!("cannot read {}: {e}", folder.display()))?
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter_map(|name| name.strip_suffix(".jsonl").map(str::to_string))
+            .filter(|name| name != "did")
+            .collect();
+        names.sort();
+        Ok(Fetched {
+            did_history: read(&folder.join("did.jsonl"))?,
+            did_witness: optional("did-witness.json")?,
+            histories: names
+                .iter()
+                .map(|name| {
+                    Ok((
+                        read(&folder.join(format!("{name}.jsonl")))?,
+                        optional(&format!("{name}-witness.json"))?,
+                    ))
+                })
+                .collect::<Result<_, String>>()?,
+        })
+    }
+}
+
+pub fn check_address(
+    document: &[u8],
+    media_type: &str,
+    fetched: Option<&Fetched>,
+    held_did_histories: &[Vec<u8>],
+    now: Time,
+) -> AddressReport {
+    check_at_address(
+        &AddressInput {
+            document,
+            media_type,
+            at_address: fetched.map(|f| AtAddress {
+                did_history: &f.did_history,
+                did_witnesses: f.did_witness.iter().map(Vec::as_slice).collect(),
+                histories: f
+                    .histories
+                    .iter()
+                    .map(|(log, witness)| (log.as_slice(), witness.as_deref()))
+                    .collect(),
+            }),
+            held_did_histories: held_did_histories.iter().map(Vec::as_slice).collect(),
+            now,
+        },
+        &Policies::default(),
+    )
 }
 
 pub fn read(path: &Path) -> Result<Vec<u8>, String> {
@@ -214,6 +306,58 @@ fn run_check(args: CheckArgs) -> Result<(), String> {
     Ok(())
 }
 
+fn run_address(args: AddressArgs) -> Result<(), String> {
+    let media_type = args
+        .media_type
+        .as_deref()
+        .unwrap_or_else(|| media_type_for(&args.file));
+    let fetched = args.at_address.as_deref().map(Fetched::load).transpose()?;
+    let held = args
+        .held_did_history
+        .iter()
+        .map(|p| read(p))
+        .collect::<Result<Vec<_>, _>>()?;
+    let report = check_address(
+        &read(&args.file)?,
+        media_type,
+        fetched.as_ref(),
+        &held,
+        now_from(args.now.as_deref())?,
+    );
+    if args.json {
+        let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+        println!("{json}");
+        return Ok(());
+    }
+    println!("EXPERIMENTAL. Do not rely on this for real decisions.\n");
+    let show = |question: &str, finding: &Finding| {
+        println!("{question}\n   {}: {}\n", finding.answer, finding.reason);
+    };
+    show(
+        "Does the publisher's address confirm this file?",
+        &report.publisher,
+    );
+    show("Is it the newest version there?", &report.newest);
+    if let Some(did) = &report.named_did {
+        println!("The document names: {did}");
+    }
+    if let Some(url) = &report.did_history_url {
+        println!("Its DID history is at: {url}");
+    }
+    print_warnings(&report.warnings);
+    println!("\nThis tool does not fetch anything. It trusts that you fetched the files just now.");
+    Ok(())
+}
+
+fn print_warnings(warnings: &[Warning]) {
+    if !warnings.is_empty() {
+        println!("\nWarnings:");
+        for warning in warnings {
+            println!("  - [{}] {}", warning.code, warning.message);
+        }
+    }
+}
+
 fn print_report(report: &Report) {
     let q = &report.questions;
     println!("EXPERIMENTAL. Do not rely on this for real decisions.\n");
@@ -263,12 +407,7 @@ fn print_report(report: &Report) {
             );
         }
     }
-    if !report.warnings.is_empty() {
-        println!("\nWarnings:");
-        for warning in &report.warnings {
-            println!("  - [{}] {}", warning.code, warning.message);
-        }
-    }
+    print_warnings(&report.warnings);
     println!("\nThis does not say who is behind a DID, or that the document is true.");
 }
 
@@ -300,6 +439,7 @@ fn run_vhlog(history: &Path, witness: Option<&Path>, now: Option<&str>) -> Resul
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Check(args) => run_check(args).map(|()| true),
+        Command::Address(args) => run_address(args).map(|()| true),
         Command::Vhlog {
             history,
             witness,

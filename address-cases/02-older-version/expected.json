@@ -1,0 +1,17 @@
+{
+  "description": "The publisher did publish it, and its address shows a later version.",
+  "expected": {
+    "copyVersion": "1.0",
+    "newest": "no",
+    "publisher": "yes"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "An older version, and the address was reached",
+  "warnings": []
+}

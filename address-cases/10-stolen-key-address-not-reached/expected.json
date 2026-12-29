@@ -1,0 +1,18 @@
+{
+  "description": "Nothing is confirmed without the address.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "document": "document.md",
+    "heldDidHistories": [
+      "carried/did.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A stolen old key adds a version, and the address was not reached",
+  "warnings": []
+}

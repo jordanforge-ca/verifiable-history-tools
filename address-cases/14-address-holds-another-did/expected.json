@@ -1,0 +1,19 @@
+{
+  "description": "It is not the DID the document names, so nothing there counts, even with the right one in hand.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "heldDidHistories": [
+      "carried/did.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The address holds the history of a different DID",
+  "warnings": []
+}

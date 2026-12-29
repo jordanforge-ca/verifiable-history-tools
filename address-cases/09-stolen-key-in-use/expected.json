@@ -1,0 +1,19 @@
+{
+  "description": "No date is false and the DID still lists the key. The address does not hold it.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "heldDidHistories": [
+      "carried/did.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The key in use now is stolen and signs a false version",
+  "warnings": []
+}

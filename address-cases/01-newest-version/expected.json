@@ -1,0 +1,17 @@
+{
+  "description": "The publisher's address holds this file and shows nothing later.",
+  "expected": {
+    "copyVersion": "2.0",
+    "newest": "yes",
+    "publisher": "yes"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The newest version, and the address was reached",
+  "warnings": []
+}

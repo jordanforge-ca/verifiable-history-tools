@@ -8,7 +8,7 @@ use serde_json::Value;
 use vh_core::policy::Policies;
 use vh_core::vhlog::{self, NoExtension};
 
-use crate::{Files, media_type_for, now_from, read, want_from};
+use crate::{Fetched, Files, check_address, media_type_for, now_from, read, want_from};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -28,6 +28,7 @@ struct Case {
 #[serde(rename_all = "lowercase")]
 enum Kind {
     Check,
+    Address,
     Vhlog,
 }
 
@@ -43,7 +44,7 @@ enum Status {
 struct Inputs {
     document: Option<String>,
     media_type: Option<String>,
-    history: String,
+    history: Option<String>,
     history_witness: Option<String>,
     #[serde(default)]
     did_histories: Vec<String>,
@@ -54,6 +55,9 @@ struct Inputs {
     date: Option<String>,
     want: Option<String>,
     log_id: Option<String>,
+    at_address: Option<String>,
+    #[serde(default)]
+    held_did_histories: Vec<String>,
     now: String,
 }
 
@@ -153,13 +157,31 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
     let now = now_from(Some(&inputs.now))?;
     let witness = inputs.history_witness.as_ref().map(file).transpose()?;
 
-    let (actual, warnings) = if case.kind == Kind::Vhlog {
-        let result = vhlog::verify(
-            &file(&inputs.history)?,
-            witness.as_deref(),
-            &NoExtension,
+    let history = || file(inputs.history.as_ref().ok_or("no history named")?);
+
+    let (actual, warnings) = if case.kind == Kind::Address {
+        let document = inputs.document.as_ref().ok_or("no document named")?;
+        let fetched = inputs
+            .at_address
+            .as_ref()
+            .map(|name| Fetched::load(&folder.join(name)))
+            .transpose()?;
+        let report = check_address(
+            &file(document)?,
+            media_type_for(Path::new(document)),
+            fetched.as_ref(),
+            &files(&inputs.held_did_histories)?,
             now,
         );
+        let mut actual = serde_json::Map::new();
+        let json = serde_json::to_value(&report).map_err(|e| e.to_string())?;
+        actual.insert("publisher".into(), json["publisher"]["answer"].clone());
+        actual.insert("newest".into(), json["newest"]["answer"].clone());
+        actual.insert("copyVersion".into(), json["copyVersion"].clone());
+        let warnings = report.warnings.iter().map(|w| w.code.to_string()).collect();
+        (actual, warnings)
+    } else if case.kind == Kind::Vhlog {
+        let result = vhlog::verify(&history()?, witness.as_deref(), &NoExtension, now);
         let mut actual = serde_json::Map::new();
         match result {
             Ok(log) => {
@@ -183,7 +205,7 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
                 .media_type
                 .clone()
                 .unwrap_or_else(|| media_type_for(Path::new(document)).to_string()),
-            history: file(&inputs.history)?,
+            history: history()?,
             history_witness: witness,
             did_histories: files(&inputs.did_histories)?,
             did_witnesses: files(&inputs.did_witnesses)?,
@@ -208,6 +230,7 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         "publisher",
         "changes",
         "savedFiles",
+        "newest",
         "copyVersion",
         "publisherDid",
         "valid",
@@ -219,6 +242,13 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
     }
     if case.kind == Kind::Check && !order[..5].iter().all(|q| case.expected.contains_key(*q)) {
         return Err("expected.json must give all five answers".into());
+    }
+    if case.kind == Kind::Address
+        && !["publisher", "newest"]
+            .iter()
+            .all(|q| case.expected.contains_key(*q))
+    {
+        return Err("expected.json must give both answers".into());
     }
     let show = |value: Option<&Value>| match value {
         Some(Value::String(s)) => short(s),

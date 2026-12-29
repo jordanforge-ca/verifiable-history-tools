@@ -1,10 +1,11 @@
-//! Writes `test-cases/`. Run with `cargo run -p vh-testgen`.
+//! Writes `test-cases/` and `address-cases/`. Run with `cargo run -p vh-testgen`.
 //!
 //! The expected answers are written by hand here. They say what the right
 //! answer is, which for an open case is not what the checker says today.
 //!
 //! **The keys are made from fixed public labels. Never use them for real.**
 
+mod address;
 #[cfg(test)]
 mod log_rules;
 mod sign;
@@ -162,6 +163,7 @@ fn answers(five: &str) -> serde_json::Map<String, Value> {
 }
 
 struct Case {
+    kind: &'static str,
     name: &'static str,
     title: &'static str,
     description: &'static str,
@@ -184,6 +186,7 @@ impl Case {
         five: &str,
     ) -> Case {
         Case {
+            kind: "check",
             name,
             title,
             description,
@@ -236,12 +239,14 @@ impl Case {
         }
         fs::create_dir_all(&folder)?;
         for (name, contents) in &self.files {
-            fs::write(folder.join(name), contents)?;
+            let path = folder.join(name);
+            fs::create_dir_all(path.parent().expect("a folder"))?;
+            fs::write(path, contents)?;
         }
         let mut case = json!({
             "title": self.title,
             "description": self.description,
-            "kind": "check",
+            "kind": self.kind,
             "status": if self.open.is_some() { "open" } else { "must-pass" },
             "inputs": self.inputs,
             "expected": self.expected,
@@ -257,7 +262,11 @@ impl Case {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::io::Result<()> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test-cases");
+    let root = |name| {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(name)
+    };
     let mut cases = main_story().await;
     cases.extend(added_later().await);
     cases.extend(tampering().await);
@@ -268,10 +277,15 @@ async fn main() -> std::io::Result<()> {
     cases.extend(hostile_did_histories().await);
     cases.extend(first_key_rule().await);
     cases.extend(short_did_histories().await);
-    for case in &cases {
-        case.write(&root)?;
+    for (folder, cases) in [
+        (root("test-cases"), cases),
+        (root("address-cases"), address::cases().await),
+    ] {
+        for case in &cases {
+            case.write(&folder)?;
+        }
+        println!("Wrote {} cases to {}", cases.len(), folder.display());
     }
-    println!("Wrote {} cases to {}", cases.len(), root.display());
     Ok(())
 }
 
