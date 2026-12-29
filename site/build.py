@@ -46,12 +46,19 @@ DESCRIBED = {
     "35": "yes cant_tell no no yes",
 }
 
-# The same for the proposal's table: is the copy confirmed?
+# The same for the proposal and question 3: is the copy confirmed as the DID's?
 DESCRIBED_ADDRESS = {
     "01": "yes",
     "03": "cant_tell",
     "09": "cant_tell",
     "17": "yes",
+    "18": "yes",
+    "20": "yes",
+    "21": "cant_tell",
+    "22": "cant_tell",
+    "25": "yes",
+    "27": "yes",
+    "31": "yes",
 }
 
 
@@ -83,14 +90,14 @@ def check_address(argument):
     number, _, wrong = argument.partition(" ")
     case = folder(number, ADDRESS_CASES)
     inputs = json.loads((case / "expected.json").read_text())["inputs"]
-    known = {"document", "atAddress", "heldDidHistories", "now"}
+    known = {"document", "atAddress", "held", "now"}
     if set(inputs) - known:
         sys.exit(f"address case {number}: build.py does not know {set(inputs) - known}")
     command = [VH, "address", case / inputs["document"], "--json", "--now", inputs["now"]]
     if "atAddress" in inputs:
         command += ["--at-address", case / inputs["atAddress"]]
-    for name in inputs.get("heldDidHistories", []):
-        command += ["--held-did-history", case / name]
+    if "held" in inputs:
+        command += ["--held", case / inputs["held"]]
     run = subprocess.run(command, capture_output=True, text=True, check=True)
     answer = json.loads(run.stdout)["publisher"]["answer"]
     if answer != DESCRIBED_ADDRESS[number]:
@@ -134,6 +141,16 @@ def record(number):
     return re.sub(r'(  "publisher": .*?)(,?)\n', r"<mark>\1</mark>\2\n", text)
 
 
+def approvers(number):
+    """The service that names approvers, with its identifiers shortened."""
+    log = (folder(number, ADDRESS_CASES) / "address" / "did.jsonl").read_text()
+    services = json.loads(log.splitlines()[-1])["state"]["service"]
+    service = next(x for x in services if x["type"] == "DocumentApprovers")
+    text = shorten(json.dumps(service, indent=2))
+    text = re.sub(r'\{\s+("id": "Qm.*?")\s+\}', r"{ \1 }", text)
+    return html.escape(text, quote=False)
+
+
 def totals():
     run = subprocess.run([VH, "test", CASES], capture_output=True, text=True, check=True)
     found = re.search(r"(\d+) passed, (\d+) open \(not solved\), (\d+) failed", run.stdout)
@@ -151,10 +168,12 @@ def fill(match):
         return check_address(argument)
     if name == "publisher":
         return chip(check(argument)["publisher"])
-    return {"document": document, "answers": answers, "record": record}[name](argument)
+    return {"document": document, "answers": answers, "record": record, "approvers": approvers}[name](argument)
 
 
 TOTALS = totals()
+for number in DESCRIBED_ADDRESS:  # Some are only described in the words.
+    check_address(number)
 page = re.sub(r"\{\{(.+?)\}\}", fill, (SITE / "index.html").read_text())
 shutil.rmtree(OUT, ignore_errors=True)
 OUT.mkdir(parents=True)

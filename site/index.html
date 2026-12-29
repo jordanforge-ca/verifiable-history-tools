@@ -65,11 +65,11 @@
   <div class="parts">
     <div>
       <h3 class="heading-3">The check: ask the publisher's address</h3>
-      <p>The document names its DID, and the DID gives an address. The software uses the DID's history and the document's history from that address. It confirms a copy only if the address holds that exact file.</p>
+      <p>The document names its DID, and the DID gives an address. The software uses the DID's history and the document's history from that address. It confirms a copy only if the address holds that exact file. A stolen signing key alone is then not enough.</p>
     </div>
     <div>
       <h3 class="heading-3">The safeguard: approvers, if the publisher wants them</h3>
-      <p>The DID names approvers for its documents, such as any 2 of 3. Each one signs the <code>versionId</code> of the document's entry. Approvals can be saved with a copy, so it can be confirmed when the address can't be reached.</p>
+      <p>The DID names approvers for its documents, such as any 2 of 3. Each one signs the <code>versionId</code> of the document's newest entry. Approvals can be saved with a copy, so it can be confirmed when the address can't be reached.</p>
     </div>
   </div>
 
@@ -77,11 +77,10 @@
     <caption>Does the checker confirm the copy?</caption>
     <thead><tr><th scope="col">What happens</th><th scope="col">Address check</th><th scope="col">With 2 of 3 approvers</th></tr></thead>
     <tbody>
-      <tr><th scope="row">A false copy, made with a stolen signing key</th><td>{{address 09}}</td><td>{{approvers stolen-key}}</td></tr>
-      <tr><th scope="row">The same, and the website is broken into</th><td>{{address 17 wrong}}</td><td>{{approvers website-and-key}}</td></tr>
-      <tr><th scope="row">The same, and two approvers' keys are stolen</th><td>{{address 17 wrong}}</td><td>{{approvers two-approver-keys wrong}}</td></tr>
-      <tr><th scope="row">A genuine copy, when the address can't be reached</th><td>{{address 03}}</td><td>{{approvers address-not-reached}}</td></tr>
-      <tr><th scope="row">A genuine new version, not approved yet</th><td>{{address 01}}</td><td>{{approvers not-approved-yet}}</td></tr>
+      <tr><th scope="row">A false copy: a signing key is stolen and the website is broken into</th><td>{{address 17 wrong}}</td><td>{{address 22}}</td></tr>
+      <tr><th scope="row">The same, and two approvers' keys are stolen</th><td>{{address 17 wrong}}</td><td>{{address 25 wrong}}</td></tr>
+      <tr><th scope="row">A genuine copy, when the address can't be reached</th><td>{{address 03}}</td><td>{{address 20}}</td></tr>
+      <tr><th scope="row">A genuine new version, not approved yet</th><td>{{address 01}}</td><td>{{address 21}}</td></tr>
     </tbody>
   </table>
   <p><a href="https://github.com/jordanforge-ca/verifiable-history-tools/tree/main/address-cases">Files for the address check and approvers</a></p>
@@ -127,8 +126,14 @@
       <div><dt>Our checker says the DID published it</dt><dd>{{publisher 31}}</dd></div>
       <div><dt>It should say</dt><dd><span class="answer answer-cant_tell">Can't tell</span></dd></div>
     </dl>
-    <p>The checker warns that it can't confirm the date, but a warning is not a fix. Comparing with the real history exposes this version, but a whole new document made the same way has nothing to compare with. Distrusting every replaced key would catch both, but it would also cast doubt on genuine older versions.</p>
-    <p><a href="#proposal">Our proposal</a> stops this without needing to know when an entry was signed.</p>
+    <p>These answers use saved files only. The checker warns that it can't confirm the date, but a warning is not a fix. Comparing with the real history exposes this version, but a whole new document made the same way has nothing to compare with. Distrusting every replaced key would catch both, but it would also cast doubt on genuine older versions.</p>
+    <div class="columns">
+      <div>
+        <p><a href="#proposal">Our proposal</a> stops this case without needing to know when an entry was signed. This is how the DID names its approvers in our test.</p>
+        <p>We made up the type <code>DocumentApprovers</code>. <code>witness</code> has the same shape as VH Log's own parameter.</p>
+      </div>
+      <pre class="vh-code" tabindex="0" role="region" aria-label="Service in the DID document that names approvers">{{approvers 22}}</pre>
+    </div>
     <p><b>What we'd like to know:</b> is it the right answer? If so, which specification should define approvers for a DID's documents?</p>
     <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%202%3A%20How%20do%20we%20stop%20a%20stolen%20old%20key%20from%20backdating%3F">Reply to question 2</a> <a href="{{files 31}}">Files for the false version</a> <a href="{{files 33}}">Files for the false new document</a></p>
   </article>
@@ -143,7 +148,7 @@
     </dl>
     <p>Getting the history from the DID's address avoids this, unless the website is broken into. In saved files the gap remains: an old copy can also hide that approvers were replaced.</p>
     <p><b>What we'd like to know:</b> should a DID's history show how fresh it is, and how?</p>
-    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%203%3A%20How%20can%20a%20reader%20tell%20that%20a%20DID%27s%20history%20is%20out%20of%20date%3F">Reply to question 3</a> <a href="{{files 34}}">Files with the old copy</a> <a href="{{files 35}}">Files with the full history</a></p>
+    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%203%3A%20How%20can%20a%20reader%20tell%20that%20a%20DID%27s%20history%20is%20out%20of%20date%3F">Reply to question 3</a> <a href="{{files 34}}">Files with the old copy</a> <a href="{{files 35}}">Files with the full history</a> <a href="https://github.com/jordanforge-ca/verifiable-history-tools/tree/main/address-cases/27-old-did-history-hides-new-approvers">Files that hide new approvers</a></p>
   </article>
 
   <div class="question">
