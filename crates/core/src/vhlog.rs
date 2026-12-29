@@ -22,6 +22,12 @@ pub trait Extension {
     fn ignores_unknown_parameters(&self) -> bool {
         false
     }
+
+    /// The specification version parameter, and the prefix of its values. An
+    /// extension may use its own in place of `specVersion`.
+    fn version_parameter(&self) -> (&'static str, &'static str) {
+        ("specVersion", "vh-log:")
+    }
 }
 
 /// VH Log with no extension. It checks the log and nothing about `state`.
@@ -38,8 +44,8 @@ impl Extension for NoExtension {
 }
 
 const TOLERANCE_SECONDS: i64 = 300;
-const KNOWN_PARAMETERS: [&str; 8] = [
-    "specVersion",
+/// Besides the specification version parameter.
+const KNOWN_PARAMETERS: [&str; 7] = [
     "scid",
     "nextKeyHashes",
     "witness",
@@ -154,6 +160,8 @@ pub struct Log {
     pub failure: Option<Failure>,
     pub deactivated: bool,
     pub heartbeat_missed: bool,
+    /// When the next entry is due, if the log promises regular entries.
+    pub heartbeat_deadline: Option<Time>,
     /// Lines after the last valid entry that were not accepted.
     pub unread: usize,
     /// No further entry can be signed (`nextKeyHashes` is empty).
@@ -267,6 +275,7 @@ pub fn verify(
         });
         entries.truncate(index);
         heartbeat_missed = false;
+        deadline = deadline_after(&entries);
     }
 
     if entries.is_empty() {
@@ -293,6 +302,7 @@ pub fn verify(
         scid: context.scid.clone(),
         deactivated: heartbeat_missed || last.parameters.get("deactivated") == Some(&json!(true)),
         heartbeat_missed,
+        heartbeat_deadline: deadline,
         unread: lines.len() - entries.len(),
         closed: parameter_of_last("nextKeyHashes") == Some(json!([])),
         ignored_parameters: ignored,
@@ -326,10 +336,14 @@ fn process_entry(
         .get("parameters")
         .and_then(Value::as_object)
         .ok_or("parameters is missing or not an object")?;
-    check_specification_version(parameters, first)?;
+    let version_parameter = extension.version_parameter();
+    check_specification_version(parameters, first, version_parameter)?;
     let mut new_next_key_hashes = None;
     let mut new_witness = None;
     for (name, value) in parameters {
+        if name == version_parameter.0 {
+            continue;
+        }
         if !KNOWN_PARAMETERS.contains(&name.as_str()) {
             if extension.ignores_unknown_parameters() {
                 ignored.insert(name.clone());
@@ -339,7 +353,6 @@ fn process_entry(
         }
         let bad = || EntryError::Invalid(format!("parameter '{name}' has a bad value"));
         match name.as_str() {
-            "specVersion" => {}
             "scid" => {
                 if !first {
                     return Err("scid appears after the first entry".into());
@@ -532,6 +545,15 @@ fn process_entry(
     ))
 }
 
+/// The heartbeat deadline of the last of these entries.
+fn deadline_after(entries: &[Entry]) -> Option<Time> {
+    let heartbeat = entries
+        .iter()
+        .rev()
+        .find_map(|e| e.parameters.get("heartbeat"))?;
+    Duration::parse(heartbeat.as_str()?)?.add_to(entries.last()?.version_time)
+}
+
 fn context_previous<'a>(next: &'a Context, context: &'a Context, first: bool) -> &'a str {
     if first {
         &next.scid
@@ -543,10 +565,11 @@ fn context_previous<'a>(next: &'a Context, context: &'a Context, first: bool) ->
 fn check_specification_version(
     parameters: &Map<String, Value>,
     first: bool,
+    (name, prefix): (&str, &str),
 ) -> Result<(), EntryError> {
-    let Some(value) = parameters.get("specVersion") else {
+    let Some(value) = parameters.get(name) else {
         return if first {
-            Err("the first entry has no specVersion".into())
+            Err(format!("the first entry has no {name}").into())
         } else {
             Ok(())
         };
@@ -554,17 +577,16 @@ fn check_specification_version(
     let number = |s: &str| {
         !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) && (s == "0" || !s.starts_with('0'))
     };
-    let well_formed = value
-        .as_str()
-        .and_then(|v| v.strip_prefix("vh-log:"))
+    let version = value.as_str().and_then(|v| v.strip_prefix(prefix));
+    let well_formed = version
         .and_then(|v| v.split_once('.'))
         .is_some_and(|(major, minor)| number(major) && number(minor));
-    match value.as_str() {
-        Some("vh-log:1.0") => Ok(()),
+    match version {
+        Some("1.0") => Ok(()),
         Some(other) if well_formed => Err(EntryError::Unsupported(format!(
-            "specification version {other} is not supported"
+            "specification version {prefix}{other} is not supported"
         ))),
-        _ => Err("specVersion is malformed".into()),
+        _ => Err(format!("{name} is malformed").into()),
     }
 }
 

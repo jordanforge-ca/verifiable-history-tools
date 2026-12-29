@@ -337,6 +337,44 @@ Case numbers here are in [list-cases](list-cases).
 - Which specification should define the service type, the list and the rule?
 - How should a document be marked as withdrawn, or handed to another DID?
 
+## did:vh, a DID with no web address
+
+A publisher can use a `did:vh` DID in place of a `did:webvh` one. Its history is a
+VH Log, as a document's is. The checker looks at the `method` in the first entry of
+the DID history to know which rules apply.
+
+Case numbers here are in [did-vh-cases](did-vh-cases).
+
+**What stays the same:** the rules for keys (cases 01, 02, 04 and 05), citing a DID
+version (01 and 14), approvers for the DID (09 and 10), the signed list (14 and
+15), and approvers for documents (17 to 19).
+
+**What it adds:** the DID holds no domain name, so it stays the same when the
+publisher moves to another website (case 03).
+
+**What it costs:**
+
+- **No website can confirm a file** (case 16). The DID doesn't say which website is
+  the publisher's, and `did:vh` says that a location proves nothing about who
+  controls the DID. So files from a website count the same as saved ones, and a
+  `History address: ` line in the document is ignored.
+- **Nothing shows that a version is the newest** (case 17). A history can still show
+  that it isn't (case 18).
+- **A thief doesn't need the website.** A stolen signing key is enough, unless the
+  DID names approvers (case 19) or its list records a good entry.
+
+**An old copy of the DID history** can hide that a key was removed (case 06, OPEN),
+as in test case 34.
+
+**A heartbeat stops that.** VH Log lets a DID promise a new entry at least once in
+every period. If the DID history given has none by then, it can't vouch for anything
+dated later (case 13). Genuine versions dated earlier still count, years later, with
+the warning `did-heartbeat-missed` (case 12). It doesn't stop a backdated entry, or
+show that approvers or a list were replaced.
+
+**Not tested with `did:vh`:** backdated entries, watchers, and Ed25519 keys. The
+checker does not read the heartbeat of a `did:webvh` DID.
+
 # When the DID history given is out of date
 
 This is not an open question. It is how the checker answers for a DID that names no

@@ -21,4 +21,4 @@ jobs:
       - name: The core library builds for WebAssembly
         run: cargo check -p vh-core --target wasm32-unknown-unknown --locked
       - name: The test files can be made again, with the same results
-        run: cargo run -p vh-testgen --locked && cargo run -p vh --locked -- test && cargo run -p vh --locked -- test address-cases && cargo run -p vh --locked -- test list-cases
+        run: cargo run -p vh-testgen --locked && cargo run -p vh --locked -- test && cargo run -p vh --locked -- test address-cases && cargo run -p vh --locked -- test list-cases && cargo run -p vh --locked -- test did-vh-cases

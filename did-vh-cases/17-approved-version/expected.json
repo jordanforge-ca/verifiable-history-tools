@@ -1,0 +1,18 @@
+{
+  "description": "Approvals confirm it with no website. They don't show whether anything is newer.",
+  "expected": {
+    "approvals": 2,
+    "confirmedBy": "approvers",
+    "newest": "cant_tell",
+    "publisher": "yes"
+  },
+  "inputs": {
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "Two of the three approvers the DID names approved a saved copy",
+  "warnings": []
+}

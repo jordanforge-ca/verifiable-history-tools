@@ -31,3 +31,8 @@ fn every_address_case_gives_its_expected_answer() {
 fn every_list_case_gives_its_expected_answer() {
     run("list-cases");
 }
+
+#[test]
+fn every_did_vh_case_gives_its_expected_answer() {
+    run("did-vh-cases");
+}

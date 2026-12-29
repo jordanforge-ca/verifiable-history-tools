@@ -1,0 +1,23 @@
+{
+  "description": "The DID holds no domain name, so it stays the same.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "publisherDid": "did:vh:QmeHH79u1y4AT4Aa9gGJvw2UrajCuZ3MsKmMKKDh9SMYbt",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A version signed after the publisher moved to another website",
+  "warnings": []
+}

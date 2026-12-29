@@ -18,6 +18,9 @@
 //! A DID may name a signed list of its documents instead of their keys. If that
 //! list records this version, that confirms it too, without the address.
 //!
+//! A `did:vh` DID gives no address. Its files are the same wherever they come
+//! from, so only approvers or a list can confirm a document.
+//!
 //! This library opens no connections, so the caller does the fetching.
 
 use didwebvh_rs::{host_policy::HostPolicy, url::WebVHURL};
@@ -25,6 +28,7 @@ use serde::Serialize;
 
 use crate::check::{APPROVERS_NOT_CHECKED, CheckInput, Evidence, Want, check};
 use crate::did_history::DidHistory;
+use crate::didvh;
 use crate::docvh::{self, DocVh};
 use crate::keys;
 use crate::policy::Policies;
@@ -74,7 +78,7 @@ pub struct AddressReport {
     pub approvals: Option<ApprovalCount>,
     /// The DID the document names.
     pub named_did: Option<String>,
-    /// Where that DID's history is published.
+    /// Where that DID's history is published. A `did:vh` DID doesn't say.
     pub did_history_url: Option<String>,
     /// Where the document says its own history is, if it says so.
     pub document_history_url: Option<String>,
@@ -121,8 +125,12 @@ fn one_line<'a>(document: &'a [u8], label: &str) -> Result<Option<&'a str>, Stri
 /// The one DID named by the document's own text.
 pub fn named_did(document: &[u8]) -> Result<String, String> {
     match one_line(document, PUBLISHED_BY)? {
-        Some(did) if did.starts_with("did:webvh:") => Ok(did.to_string()),
-        Some(other) => Err(format!("the document names {other}, not a did:webvh DID")),
+        Some(did) if did.starts_with("did:webvh:") || did.starts_with(didvh::PREFIX) => {
+            Ok(did.to_string())
+        }
+        Some(other) => Err(format!(
+            "the document names {other}, not a did:webvh or did:vh DID"
+        )),
         None => Err("the document does not name its DID".into()),
     }
 }
@@ -186,8 +194,11 @@ fn fill(
 ) -> Result<(), String> {
     let did = named_did(input.document)?;
     report.named_did = Some(did.clone());
-    report.did_history_url = Some(did_history_url(&did)?);
-    report.document_history_url = document_history_url(input.document, &did)?;
+    // A did:vh DID has no address of its own to hold the document's against.
+    if !did.starts_with(didvh::PREFIX) {
+        report.did_history_url = Some(did_history_url(&did)?);
+        report.document_history_url = document_history_url(input.document, &did)?;
+    }
 
     let reader = Reader::new(input, policies, &did);
     let rule = reader.approvers()?;
@@ -278,8 +289,7 @@ fn fill(
 /// Confirmed without the address, so a "yes" to "newest" is not known.
 fn not_shown_newest(mut found: Found) -> Found {
     if found.0.questions.version.answer != Answer::No {
-        found.0.questions.version =
-            Finding::cant_tell("the publisher's address does not confirm that");
+        found.0.questions.version = Finding::cant_tell("no address given by the DID confirms that");
     }
     found
 }
@@ -324,7 +334,7 @@ impl<'a> Reader<'a> {
         let histories: Vec<DidHistory> = self
             .did_histories
             .iter()
-            .filter_map(|bytes| DidHistory::load(bytes, &self.did_witnesses).ok())
+            .filter_map(|bytes| DidHistory::load(bytes, &self.did_witnesses, self.input.now).ok())
             .filter(|history| history.is_for(self.did))
             .collect();
         if histories.is_empty() {
@@ -387,6 +397,9 @@ impl<'a> Reader<'a> {
 
     /// What the publisher's address says.
     fn at_address(&self) -> Result<Found, String> {
+        if self.did.starts_with(didvh::PREFIX) {
+            return Err("a did:vh DID gives no address, so only its approvers or its list can confirm a document".into());
+        }
         let site = self
             .input
             .at_address
@@ -395,7 +408,7 @@ impl<'a> Reader<'a> {
         let did_history = site
             .did_history
             .ok_or("the publisher's address does not hold a DID history")?;
-        if !DidHistory::load(did_history, &self.did_witnesses)
+        if !DidHistory::load(did_history, &self.did_witnesses, self.input.now)
             .map_err(|why| format!("at the publisher's address, {why}"))?
             .is_for(self.did)
         {
@@ -468,6 +481,7 @@ mod tests {
         );
         assert!(named("# A\n").is_err());
         assert!(named("Published by: did:web:a.example\n").is_err());
+        assert_eq!(named("Published by: did:vh:Qm\n"), Ok("did:vh:Qm".into()));
         assert!(
             named("Published by: did:webvh:Qm:a.example\nPublished by: did:webvh:Qm:b.example\n")
                 .is_err()

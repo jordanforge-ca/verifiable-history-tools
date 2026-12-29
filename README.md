@@ -6,8 +6,8 @@ published it, which version it is and what changed.**
 
 This joins two open specifications:
 
-- **A DID** (`did:webvh`) says which keys may sign for a publisher, now and at
-  any earlier time.
+- **A DID** (`did:webvh` or `did:vh`) says which keys may sign for a publisher,
+  now and at any earlier time.
 - **A verifiable history** (`doc-vh`) records every version of a document. Each
   entry is signed, and any later change to it shows.
 
@@ -50,6 +50,7 @@ If it names none, its keys decide.
 | It is on the publisher's signed list (optional) | list cases 01, 04 |
 | New versions and keys, with no change to the DID or the list | list cases 02, 03 |
 | A stolen key is shut out once the list records a good entry | list cases 17, 24 |
+| The same with a DID that holds no web address (`did:vh`) | did:vh cases 01, 14, 17 |
 
 It works with post-quantum signatures (ML-DSA) and with Ed25519. The checker is
 written in Rust, never uses the network, and also builds for WebAssembly.
@@ -64,11 +65,12 @@ cargo run -p vh -- test
 
 It prints every case with the expected and the actual answer. A case that is
 not solved says **OPEN**. It never counts as passing. Of the 51 cases, 48 pass
-and 3 are open. Two more folders run the same way:
+and 3 are open. Three more folders run the same way:
 
 ```sh
 cargo run -p vh -- test address-cases   # 36 cases: 31 pass, 5 are open
 cargo run -p vh -- test list-cases      # 26 cases: 22 pass, 4 are open
+cargo run -p vh -- test did-vh-cases    # 20 cases: 19 pass, 1 is open
 ```
 
 ## The five questions
@@ -153,6 +155,21 @@ do.
 
 See [how a DID names its list](OPEN-QUESTIONS.md#a-signed-list-of-documents).
 
+## Use a did:vh DID
+
+A `did:webvh` DID holds a web address. A `did:vh` DID is only an identifier, so it
+stays the same when a publisher moves to another website. Both keep the same kind
+of history, and the keys, approvers and list work the same way with either.
+
+- **`did:webvh` is the default,** because readers can check at the address it gives.
+- **With `did:vh`, no website confirms a document.** `vh address` confirms one only
+  through [approvers](#approvers-if-the-publisher-wants-them) or a [signed
+  list](#use-a-signed-list). Approvers are strongly recommended.
+
+The reader needs the DID's history from somewhere, such as a copy sent with the
+document. See [what the tests
+show](OPEN-QUESTIONS.md#didvh-a-did-with-no-web-address).
+
 ## The rules for the first entry
 
 This is decided: the DID comes before the document. Without a list, the DID must
@@ -196,7 +213,7 @@ document key can still make a false version of a document on the list.
 An old copy of the DID's history or the list can hide what was replaced or
 recorded. A website that is broken into can show an old version as the newest.
 
-Twelve test cases cover these limits. They are marked OPEN, because the checker
+Thirteen test cases cover these limits. They are marked OPEN, because the checker
 gives the wrong answer.
 [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) has each case, and the other choices no
 specification settles yet, such as how a document names its DID.
@@ -219,6 +236,7 @@ publishing tool yet.
 | [VH Log 0.1](https://github.com/decentralized-identity/vhlog) and its `doc-vh` example | commit `d77b7f180788a08d65c539dd36c99d97cb8fd89f` |
 | [did:webvh 1.0](https://identity.foundation/didwebvh/v1.0/) | as published |
 | did:webvh 1.1 with ML-DSA | [pull request #324](https://github.com/decentralized-identity/didwebvh/pull/324), commit `7b75cfea161c127f4bc69e007a77632d1fde3c9a` |
+| [`did:vh` 1.0](https://github.com/decentralized-identity/vhlog/tree/main/examples/didvh), as an example of VH Log | the same VH Log commit |
 
 **Read this about did:webvh 1.1.** When this was written, the published 1.1
 draft did not yet allow ML-DSA. That text was only in an open pull request. It
@@ -240,11 +258,12 @@ did:webvh 1.0 DIDs work.
 | `test-cases` | One folder per case. Format: [test-cases/README.md](test-cases/README.md). |
 | `address-cases` | The same, for the check at the publisher's address, with and without approvers. |
 | `list-cases` | The same, for a DID that names a signed list. |
+| `did-vh-cases` | The same, for a publisher whose DID is a `did:vh`. |
 | `site` | The web page: the goal, the open questions and a few cases. |
 
-DID history is checked by `didwebvh-rs`. Signatures are checked by
-`affinidi-data-integrity`. Both are pinned to 0.11.1. The VH Log and `doc-vh`
-rules are written in this repository.
+A `did:webvh` history is checked by `didwebvh-rs`. Signatures are checked by
+`affinidi-data-integrity`. Both are pinned to 0.11.1. The VH Log, `doc-vh`
+and `did:vh` rules are written in this repository.
 
 ## Test keys
 
@@ -258,7 +277,7 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo check -p vh-core --target wasm32-unknown-unknown
-cargo run -p vh-testgen   # rewrites the three case folders (not the VH Log example)
+cargo run -p vh-testgen   # rewrites the four case folders (not the VH Log example)
 ```
 
 Rewriting the test files changes their signatures. The expected answers stay

@@ -1,0 +1,25 @@
+{
+  "description": "Approvers of the DID work as VH Log defines them.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "didWitnesses": [
+      "did-witness.json"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The DID needs an approver, who approved the entry that added the key",
+  "warnings": []
+}
