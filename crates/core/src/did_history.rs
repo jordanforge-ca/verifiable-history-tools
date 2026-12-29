@@ -10,6 +10,10 @@ use serde_json::{Value, json};
 
 use crate::keys::{self, PublicKey};
 use crate::time::{self, Time};
+use crate::vhlog::{WitnessRule, parse_witness};
+
+/// The type of the service that names approvers. A made-up, provisional name.
+const DOCUMENT_APPROVERS: &str = "DocumentApprovers";
 
 struct DidVersion {
     id: String,
@@ -180,6 +184,51 @@ impl DidHistory {
         Listing::NotListed(format!(
             "{did} did not list the signing key under assertionMethod on {when}"
         ))
+    }
+
+    /// The same question for the DID version an entry cites. The version's
+    /// identifier holds a hash, so nobody could know it before it existed.
+    pub fn lookup_version(&self, version_id: &str, key: &PublicKey) -> Listing {
+        match self.versions.iter().find(|v| v.id == version_id) {
+            Some(v) if !v.deactivated && assertion_keys(&v.document).contains(key) => {
+                Listing::Listed
+            }
+            Some(_) => Listing::NotListed(format!(
+                "the DID version it cites, {version_id}, does not list the signing key"
+            )),
+            None if version_id
+                .split_once('-')
+                .and_then(|(number, _)| number.parse::<usize>().ok())
+                .is_some_and(|number| number > self.versions.len()) =>
+            {
+                Listing::CannotTell(format!(
+                    "the DID history given ends before the version it cites, {version_id}"
+                ))
+            }
+            None => Listing::NotListed(format!(
+                "the DID version it cites, {version_id}, is not in the DID history"
+            )),
+        }
+    }
+
+    /// The approvers this DID says its documents need, if any. The newest DID
+    /// document counts, whatever date an entry claims for itself. Provisional:
+    /// see "Approvers named in the DID" in `OPEN-QUESTIONS.md`.
+    pub fn document_approvers(&self) -> Result<Option<WitnessRule>, String> {
+        let Some(newest) = self.versions.iter().rev().find(|v| !v.deactivated) else {
+            return Ok(None);
+        };
+        let mut services = newest.document["service"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|s| s["type"] == DOCUMENT_APPROVERS);
+        match (services.next(), services.next()) {
+            (None, _) => Ok(None),
+            (Some(service), None) => parse_witness(&service["witness"])
+                .ok_or_else(|| "the DID names approvers in a way that cannot be read".into()),
+            (Some(_), Some(_)) => Err("the DID names approvers for its documents twice".into()),
+        }
     }
 
     /// Whether the newest DID document we hold still lists the key.

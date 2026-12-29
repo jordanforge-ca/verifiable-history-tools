@@ -6,9 +6,7 @@
   },
   "inputs": {
     "document": "document.md",
-    "heldDidHistories": [
-      "carried/did.jsonl"
-    ],
+    "held": "carried",
     "now": "2026-12-01T00:00:00Z"
   },
   "kind": "address",

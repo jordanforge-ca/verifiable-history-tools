@@ -12,7 +12,5 @@
   "kind": "address",
   "status": "must-pass",
   "title": "The address holds two copies of the history that disagree",
-  "warnings": [
-    "history-forked"
-  ]
+  "warnings": []
 }

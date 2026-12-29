@@ -1,0 +1,19 @@
+{
+  "description": "The first entry fixes the publisher. The other DID lists the key and holds the files, and still cannot take over.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "no"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A later version names a different DID from the first entry",
+  "warnings": [
+    "publisher-changed"
+  ]
+}

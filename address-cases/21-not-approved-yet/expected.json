@@ -1,0 +1,17 @@
+{
+  "description": "The cost of approvers: it is not confirmed until enough of them approve.",
+  "expected": {
+    "approvals": 0,
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A genuine new version that has not been approved yet",
+  "warnings": []
+}

@@ -1,0 +1,17 @@
+{
+  "description": "Not solved. A DID that names its approvers from its first entry is not open to this.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "openQuestion": "approvers named in the DID",
+  "status": "open",
+  "title": "The same, and the website serves a DID history from before the rule",
+  "warnings": []
+}

@@ -1,6 +1,7 @@
 {
   "description": "The publisher's address holds this file and shows nothing later.",
   "expected": {
+    "confirmedBy": "address",
     "copyVersion": "2.0",
     "newest": "yes",
     "publisher": "yes"
