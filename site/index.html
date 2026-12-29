@@ -69,6 +69,7 @@
     <div>
       <h3 class="heading-3">The base: one document</h3>
       <p>The DID lists the key that signs the document. The document's history names the DID. Software can also check that the publisher's own address holds the file.</p>
+      <p><b>The first time,</b> publishing is one event. The key is made, it signs the document, and the DID update and the document go public together.</p>
       <p><b>Suits</b> a publisher with one or a few documents.</p>
     </div>
     <div>
@@ -172,15 +173,14 @@
   </article>
 
   <article class="question" id="question-2">
-    <h3 class="heading-2"><span class="number">2</span> How should one document and its DID be linked?</h3>
+    <h3 class="heading-2"><span class="number">2</span> How should a document name its DID?</h3>
     <div class="columns">
       <div>
-        <p>Today the document's history names the DID in a <code>publisher</code> property, and the DID lists the signing key. doc-vh allows the property, but other tools won't know what it means.</p>
-        <p>The DID could name the document's permanent ID instead of its key. Then both levels would work the same way, and no other key in the DID could publish it.</p>
-        <p><b>What we'd like to know:</b> should the DID name the key or the document? Should doc-vh define how a document names its DID?</p>
+        <p>In our tests the document's history names the DID in a <code>publisher</code> property. doc-vh allows the property, but other tools won't know what it means.</p>
+        <p><b>What we'd like to know:</b> where should this link go, and should doc-vh define it?</p>
       </div>
       <pre class="vh-code" tabindex="0" role="region" aria-label="Version record with a publisher">{{record 01}}</pre>    </div>
-    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%202%3A%20How%20should%20one%20document%20and%20its%20DID%20be%20linked%3F">Reply to question 2</a> <a href="{{files 01}}">Files with a publisher</a> <a href="{{files 24}}">Files without a publisher</a></p>
+    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%202%3A%20How%20should%20a%20document%20name%20its%20DID%3F">Reply to question 2</a> <a href="{{files 01}}">Files with a publisher</a> <a href="{{files 24}}">Files without a publisher</a></p>
   </article>
 
   <article class="question" id="question-3">
