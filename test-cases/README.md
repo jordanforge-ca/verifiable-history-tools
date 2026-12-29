@@ -95,7 +95,8 @@ Codes that must be among the warnings. Extra warnings are allowed.
 | `did-history-unusable` | A DID history could not be used at all. |
 | `history-forked` | Two copies verify but differ. |
 | `line-endings` | Changing CRLF to LF would give a match. |
-| `publisher-changed` | A later record names a different DID. |
+| `publisher-changed` | A later record names a different DID from the first. It does not count. |
+| `approvers-not-checked` | The DID names approvers for its documents. `vh check` does not check them. |
 | `copy-names-another-history` | The copy states a different `doc-vh:` identifier. |
 
 ## Open cases

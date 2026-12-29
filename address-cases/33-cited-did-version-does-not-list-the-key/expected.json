@@ -1,0 +1,16 @@
+{
+  "description": "The DID listed the key on the entry's date, but not in the version it cites.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "no"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The first entry cites a DID version that does not list its signing key",
+  "warnings": []
+}

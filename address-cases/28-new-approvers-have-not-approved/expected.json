@@ -1,0 +1,17 @@
+{
+  "description": "The cost of counting only the newest approvers.",
+  "expected": {
+    "approvals": 0,
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A genuine version, approved only by approvers who were replaced since",
+  "warnings": []
+}

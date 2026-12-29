@@ -1,0 +1,17 @@
+{
+  "description": "The approvers in the newest DID version count, whatever date the false version claims.",
+  "expected": {
+    "approvals": 0,
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The website, an old signing key and two replaced approvers' keys are taken",
+  "warnings": []
+}

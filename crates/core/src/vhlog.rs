@@ -70,10 +70,64 @@ impl Entry {
     }
 }
 
+/// How many of which keys must approve. The keys are given by their hashes.
 #[derive(Debug, Clone)]
-struct WitnessRule {
-    threshold: u64,
+pub struct WitnessRule {
+    pub threshold: u64,
     ids: Vec<String>,
+}
+
+impl WitnessRule {
+    /// How many of the keys approved `entries[index]`. A proof on a later entry
+    /// also approves this one, because each entry fixes those before it.
+    pub fn approvals(&self, entries: &[Entry], index: usize, given: &Approvals) -> u64 {
+        let approvers: HashSet<&String> = entries[index..]
+            .iter()
+            .filter_map(|e| given.0.get(&e.version_id))
+            .flatten()
+            .filter(|hash| self.ids.contains(hash))
+            .collect();
+        approvers.len() as u64
+    }
+}
+
+/// `versionId` -> hashes of the keys that validly approved it.
+#[derive(Default)]
+pub struct Approvals(BTreeMap<String, Vec<String>>);
+
+impl Approvals {
+    /// Reads witness proof files. Proofs that do not verify are left out.
+    pub fn read(entries: &[Entry], files: &[&[u8]]) -> Self {
+        let mut approvals = Approvals::default();
+        for record in files
+            .iter()
+            .filter_map(|file| serde_json::from_slice::<Vec<Value>>(file).ok())
+            .flatten()
+        {
+            let Some(version_id) = record.get("versionId").and_then(Value::as_str) else {
+                continue;
+            };
+            if !entries.iter().any(|e| e.version_id == version_id) {
+                continue;
+            }
+            let data = json!({ "versionId": version_id });
+            for proof in record
+                .get("proof")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                if let Ok(key) = keys::verify_proof(proof, &data) {
+                    approvals
+                        .0
+                        .entry(version_id.to_string())
+                        .or_default()
+                        .push(keys::multihash(key.multikey.as_bytes()));
+                }
+            }
+        }
+        approvals
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -542,7 +596,7 @@ fn string_array(value: &Value) -> Option<Vec<String>> {
 }
 
 /// `Some(None)` is `{}`: no witnesses. `None` is malformed.
-fn parse_witness(value: &Value) -> Option<Option<WitnessRule>> {
+pub fn parse_witness(value: &Value) -> Option<Option<WitnessRule>> {
     let object = value.as_object()?;
     if object.is_empty() {
         return Some(None);
@@ -572,51 +626,19 @@ fn parse_witness(value: &Value) -> Option<Option<WitnessRule>> {
 fn first_unwitnessed(entries: &[Entry], proofs: Option<&[u8]>) -> Option<(usize, String)> {
     entries.iter().find(|e| e.witness.is_some())?;
 
-    // versionId -> hashes of the keys that validly approved it.
-    let mut approvals: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    if let Some(records) = proofs.and_then(|p| serde_json::from_slice::<Vec<Value>>(p).ok()) {
-        for record in records {
-            let Some(version_id) = record.get("versionId").and_then(Value::as_str) else {
-                continue;
-            };
-            if !entries.iter().any(|e| e.version_id == version_id) {
-                continue;
-            }
-            let data = json!({ "versionId": version_id });
-            for proof in record
-                .get("proof")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-            {
-                if let Ok(key) = keys::verify_proof(proof, &data) {
-                    approvals
-                        .entry(version_id.to_string())
-                        .or_default()
-                        .push(keys::multihash(key.multikey.as_bytes()));
-                }
-            }
-        }
-    }
-
+    let files: Vec<&[u8]> = proofs.into_iter().collect();
+    let approvals = Approvals::read(entries, &files);
     for (index, entry) in entries.iter().enumerate() {
         let Some(rule) = &entry.witness else {
             continue;
         };
-        // A proof on a later entry also approves this one.
-        let approvers: HashSet<&String> = entries[index..]
-            .iter()
-            .filter_map(|e| approvals.get(&e.version_id))
-            .flatten()
-            .filter(|hash| rule.ids.contains(hash))
-            .collect();
-        if (approvers.len() as u64) < rule.threshold {
+        let given = rule.approvals(entries, index, &approvals);
+        if given < rule.threshold {
             return Some((
                 index,
                 format!(
-                    "needs approval from {} witness(es) but has {}",
-                    rule.threshold,
-                    approvers.len()
+                    "needs approval from {} witness(es) but has {given}",
+                    rule.threshold
                 ),
             ));
         }

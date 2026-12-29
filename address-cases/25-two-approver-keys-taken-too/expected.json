@@ -1,0 +1,18 @@
+{
+  "description": "Not solved. That is as many approvers as the DID asks for.",
+  "expected": {
+    "approvals": 2,
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "openQuestion": "approvers named in the DID",
+  "status": "open",
+  "title": "The website, a signing key and two approvers' keys are taken",
+  "warnings": []
+}

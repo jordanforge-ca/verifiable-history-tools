@@ -8,7 +8,7 @@ use serde_json::Value;
 use vh_core::policy::Policies;
 use vh_core::vhlog::{self, NoExtension};
 
-use crate::{Fetched, Files, check_address, media_type_for, now_from, read, want_from};
+use crate::{Files, Folder, check_address, media_type_for, now_from, read, want_from};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -56,8 +56,7 @@ struct Inputs {
     want: Option<String>,
     log_id: Option<String>,
     at_address: Option<String>,
-    #[serde(default)]
-    held_did_histories: Vec<String>,
+    held: Option<String>,
     now: String,
 }
 
@@ -161,16 +160,16 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
 
     let (actual, warnings) = if case.kind == Kind::Address {
         let document = inputs.document.as_ref().ok_or("no document named")?;
-        let fetched = inputs
-            .at_address
-            .as_ref()
-            .map(|name| Fetched::load(&folder.join(name)))
-            .transpose()?;
+        let load = |name: &Option<String>| {
+            let path = name.as_ref().map(|name| folder.join(name));
+            path.map(|path| Folder::load(&path)).transpose()
+        };
+        let (at_address, held) = (load(&inputs.at_address)?, load(&inputs.held)?);
         let report = check_address(
             &file(document)?,
             media_type_for(Path::new(document)),
-            fetched.as_ref(),
-            &files(&inputs.held_did_histories)?,
+            at_address.as_ref(),
+            held.as_ref(),
             now,
         );
         let mut actual = serde_json::Map::new();
@@ -178,6 +177,10 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         actual.insert("publisher".into(), json["publisher"]["answer"].clone());
         actual.insert("newest".into(), json["newest"]["answer"].clone());
         actual.insert("copyVersion".into(), json["copyVersion"].clone());
+        let confirmed_by = json["confirmedBy"].as_array().ok_or("no confirmedBy")?;
+        let confirmed_by: Vec<&str> = confirmed_by.iter().filter_map(Value::as_str).collect();
+        actual.insert("confirmedBy".into(), confirmed_by.join(", ").into());
+        actual.insert("approvals".into(), json["approvals"]["given"].clone());
         let warnings = report.warnings.iter().map(|w| w.code.to_string()).collect();
         (actual, warnings)
     } else if case.kind == Kind::Vhlog {
@@ -231,6 +234,8 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         "changes",
         "savedFiles",
         "newest",
+        "confirmedBy",
+        "approvals",
         "copyVersion",
         "publisherDid",
         "valid",

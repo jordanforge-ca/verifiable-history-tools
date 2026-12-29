@@ -51,8 +51,9 @@ cargo run -p vh -- check path/to/document.md --want 1.0 --json
 `vh check` uses saved files only. `vh address` asks something else: does the
 publisher's own address hold this file?
 
-1. The document's text names its DID and its history.
-2. The DID gives the address. An address that came with a copy is ignored.
+1. The document's text names its DID, its history and, optionally, the
+   history's address.
+2. The DID gives the website. A history address outside it is refused.
 3. You fetch the DID history and the document history from there, into a folder.
 4. If the address can't be reached, or doesn't hold this exact file, the answer
    is **can't tell**. It is not confirmed.
@@ -66,6 +67,25 @@ cargo run -p vh -- test address-cases
 A stolen signing key is then not enough to pass off a false copy. The thief
 must control the website too. See [what it does and doesn't
 stop](OPEN-QUESTIONS.md#checking-at-the-publishers-address).
+
+### Approvers, if the publisher wants them
+
+A DID can name approvers for its documents, such as any 2 of 3. This is
+optional. Each approver signs the document's newest history entry with their own
+key. The approvals go in `doc-witness.json`, beside `doc.jsonl`.
+
+- Then the website and a signing key are not enough. The thief also needs
+  enough approvers' keys.
+- A copy saved with its approvals can be confirmed when the address can't be
+  reached:
+
+```sh
+cargo run -p vh -- address path/to/document.md --held path/to/saved
+```
+
+`--held` is a folder with `did.jsonl`, `doc.jsonl` and `doc-witness.json`. If the
+DID names no approvers, nothing changes. See [how a DID names
+them](OPEN-QUESTIONS.md#approvers-named-in-the-did).
 
 ## What it does not tell you
 
@@ -89,16 +109,22 @@ was removed makes the removed key look current. The saved file alone cannot
 show that it was cut short.
 
 Checking [at the publisher's address](#check-at-the-publishers-address) stops
-both, unless the website is taken over too. It can't be done from saved files.
+both, unless the website is taken over too. [Approvers named in the
+DID](#approvers-if-the-publisher-wants-them) stop that as well, unless enough of
+their keys are stolen, or an old DID history hides who the approvers are.
 
 This question is still open. So is how a document should name its DID. Both
 have provisional rules. See [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md).
 
-## The rule for the first entry
+## The rules for the first entry
 
 This is decided: the DID comes before the document. It must already list the key
 that signs the history's first entry. No later entry can take over a history
 started with an unlisted key. "First" goes by the signers' own claimed dates.
+
+Two more rules are provisional. The first entry fixes the publisher, so a later
+entry can't name another DID. It can also cite the exact version of the DID that
+lists its key, which shows the order without trusting a date.
 
 ## Specifications followed
 
@@ -126,7 +152,7 @@ did:webvh 1.0 DIDs work.
 | `crates/cli` | The `vh` command. |
 | `crates/testgen` | A small signer that writes the test files. |
 | `test-cases` | One folder per case. Format: [test-cases/README.md](test-cases/README.md). |
-| `address-cases` | The same, for the check at the publisher's address. |
+| `address-cases` | The same, for the check at the publisher's address, with and without approvers. |
 | `site` | The web page: the goal, the open questions and a few cases. |
 
 DID history is checked by `didwebvh-rs`. Signatures are checked by

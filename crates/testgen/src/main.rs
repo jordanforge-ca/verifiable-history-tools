@@ -604,15 +604,15 @@ async fn other_parties() -> Vec<Case> {
         Case::new(
             "18-second-publisher-authorized",
             "A second DID the publisher authorized adds a version",
-            "The version is attributed to the second DID, with a warning that the publisher changed.",
+            "The first entry fixes the publisher, so the version is not from either DID.",
             &shared_text,
             shared.jsonl(),
             d.clone(),
-            "y?yyy",
+            "y?nny",
         )
         .file("did-other.jsonl", other.jsonl())
         .input("didHistories", json!(["did.jsonl", "did-other.jsonl"]))
-        .expect("publisherDid", other.id.as_str())
+        .expect("publisherDid", Value::Null)
         .warns(&["publisher-changed"]),
     ]
 }

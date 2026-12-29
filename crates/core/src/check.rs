@@ -5,7 +5,9 @@ use serde_json::Value;
 use crate::did_history::{DidHistory, Listing};
 use crate::docvh::{self, DocVh, Register};
 use crate::keys;
-use crate::policy::{Policies, Signing, did_history_ends_warning, first_key_listed_before_history};
+use crate::policy::{
+    Policies, Publisher, Signing, did_history_ends_warning, first_key_listed_before_history,
+};
 use crate::report::{Answer, Change, CopyInfo, Finding, Questions, Report, Warning};
 use crate::time::{self, Time};
 use crate::vhlog::{self, Entry, Log};
@@ -40,6 +42,8 @@ pub struct CheckInput<'a> {
     pub now: Time,
     pub evidence: Vec<Evidence<'a>>,
 }
+
+pub(crate) const APPROVERS_NOT_CHECKED: &str = "approvers-not-checked";
 
 struct EntryLink {
     did: Option<String>,
@@ -80,8 +84,16 @@ pub fn check(input: &CheckInput<'_>, policies: &Policies) -> Report {
     let links: Vec<EntryLink> = log
         .entries
         .iter()
-        .map(|entry| link_entry(entry, &did_histories, policies))
+        .map(|entry| link_entry(entry, &log.entries[0], &did_histories, policies))
         .collect();
+    if let Some(started) = &links[0].did
+        && links.iter().flat_map(|l| &l.did).any(|did| did != started)
+    {
+        warnings.push(Warning::new(
+            "publisher-changed",
+            "A later entry names a different DID. The first entry fixes the publisher, so that entry does not count as published by either.",
+        ));
+    }
 
     let hash = keys::multihash(input.document);
     let recorded = log.entries.iter().position(|e| {
@@ -295,17 +307,30 @@ fn note_log_state(log: &Log, warnings: &mut Vec<Warning>) {
     }
 }
 
+/// The first entry fixes the publisher. A later one cannot name another DID.
 fn link_entry(
     entry: &Entry,
+    first: &Entry,
     histories: &[Result<DidHistory, String>],
     policies: &Policies,
 ) -> EntryLink {
-    let did = policies.naming.publisher(&entry.active_state);
-    let listing = match &did {
-        None => Listing::CannotTell("the version record names no DID".into()),
-        Some(did) => lookup_all(did, entry, histories),
+    let Some(publisher) = policies.naming.publisher(&entry.active_state) else {
+        return EntryLink {
+            did: None,
+            listing: Listing::CannotTell("the version record names no DID".into()),
+        };
     };
-    EntryLink { did, listing }
+    let listing = match policies.naming.publisher(&first.active_state) {
+        Some(started) if started.did != publisher.did => Listing::NotListed(format!(
+            "the first entry of the history names {}, and that cannot change",
+            started.did
+        )),
+        _ => lookup_all(&publisher, entry, histories),
+    };
+    EntryLink {
+        did: Some(publisher.did),
+        listing,
+    }
 }
 
 /// When an entry cannot be checked because the DID history given stops before
@@ -331,8 +356,14 @@ fn select<'a>(
     DidHistory::select(histories.iter().filter_map(|h| h.as_ref().ok()), did)
 }
 
-/// Every key that signed the entry must be listed.
-fn lookup_all(did: &str, entry: &Entry, histories: &[Result<DidHistory, String>]) -> Listing {
+/// Every key that signed the entry must be listed: on the entry's own date, and
+/// in the DID version it cites, if it cites one.
+fn lookup_all(
+    publisher: &Publisher,
+    entry: &Entry,
+    histories: &[Result<DidHistory, String>],
+) -> Listing {
+    let did = publisher.did.as_str();
     let history = match select(histories, did) {
         Ok(history) => history,
         Err(why) => return Listing::CannotTell(why),
@@ -340,7 +371,15 @@ fn lookup_all(did: &str, entry: &Entry, histories: &[Result<DidHistory, String>]
     entry
         .signers
         .iter()
-        .map(|key| history.lookup(did, entry.version_time, key))
+        .flat_map(|key| {
+            let by_date = history.lookup(did, entry.version_time, key);
+            let cited = publisher.version_id.as_ref();
+            [
+                Some(by_date),
+                cited.map(|id| history.lookup_version(id, key)),
+            ]
+        })
+        .flatten()
         .find(|listing| *listing != Listing::Listed)
         .unwrap_or(Listing::Listed)
 }
@@ -491,13 +530,6 @@ fn publisher(
     if let Some((answer, why)) = first_entry {
         return (Finding::new(answer, why), None);
     }
-    if links[0].did.as_ref() != Some(did) {
-        warnings.push(Warning::new(
-            "publisher-changed",
-            "The history was started under a different DID. Nothing here shows the two are connected.",
-        ));
-    }
-
     // Open question 3.
     let history = match select(histories, did) {
         Ok(history) => history,
@@ -509,6 +541,12 @@ fn publisher(
         did_history_ends: history.last_time(),
         evidence: &input.evidence,
     };
+    if !matches!(history.document_approvers(), Ok(None)) {
+        warnings.push(Warning::new(
+            APPROVERS_NOT_CHECKED,
+            "The DID names approvers for its documents. This check does not look at approvals. Use the check at the publisher's address.",
+        ));
+    }
     let assessment = policies.backdating.assess(&signing);
     warnings.extend(assessment.warnings);
     match assessment.downgrade {

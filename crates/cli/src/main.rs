@@ -13,7 +13,7 @@ use vh_core::policy::{DistrustReplacedKeys, Policies};
 use vh_core::report::{Finding, Warning};
 use vh_core::time::{self, Time};
 use vh_core::vhlog::{self, NoExtension};
-use vh_core::{AddressInput, AddressReport, Answer, AtAddress, Report, check, check_at_address};
+use vh_core::{AddressInput, AddressReport, Answer, HistoryFiles, Report, check, check_at_address};
 
 #[derive(Parser)]
 #[command(
@@ -30,7 +30,8 @@ struct Cli {
 enum Command {
     /// Answer the five questions about one file.
     Check(CheckArgs),
-    /// Check a file against what its publisher's address returned.
+    /// Check a file at its publisher's address, and its approvals if the DID
+    /// names approvers.
     Address(AddressArgs),
     /// Check a file as a plain VH Log, with no rules about its state.
     Vhlog {
@@ -95,13 +96,16 @@ struct AddressArgs {
     /// The copy to check. Its text names its DID and its history.
     file: PathBuf,
     /// Folder holding what was just fetched from the publisher's address:
-    /// did.jsonl, and one or more document histories (*.jsonl). Leave it out
-    /// if the address could not be reached.
+    /// did.jsonl, and one or more document histories (NAME.jsonl), each with
+    /// its approvals (NAME-witness.json) if it has any. Leave it out if the
+    /// address could not be reached.
     #[arg(long)]
     at_address: Option<PathBuf>,
-    /// A DID history you already have. May be repeated.
+    /// Folder holding files you already have, named the same way. They count
+    /// only if the DID names approvers and enough of them approved. A DID
+    /// history here can also show that the one at the address is out of date.
     #[arg(long)]
-    held_did_history: Vec<PathBuf>,
+    held: Option<PathBuf>,
     /// Default: text/markdown for .md files.
     #[arg(long)]
     media_type: Option<String>,
@@ -160,15 +164,15 @@ impl Files {
     }
 }
 
-/// What was fetched from a publisher's address, saved as files.
-pub struct Fetched {
-    did_history: Vec<u8>,
+/// A folder of history files.
+pub struct Folder {
+    did_history: Option<Vec<u8>>,
     did_witness: Option<Vec<u8>>,
-    /// Each document history, with its witness proofs if it has any.
+    /// Each document history, with its approvals if it has any.
     histories: Vec<(Vec<u8>, Option<Vec<u8>>)>,
 }
 
-impl Fetched {
+impl Folder {
     /// Reads did.jsonl, did-witness.json, and each other NAME.jsonl with its
     /// NAME-witness.json.
     pub fn load(folder: &Path) -> Result<Self, String> {
@@ -183,8 +187,8 @@ impl Fetched {
             .filter(|name| name != "did")
             .collect();
         names.sort();
-        Ok(Fetched {
-            did_history: read(&folder.join("did.jsonl"))?,
+        Ok(Folder {
+            did_history: optional("did.jsonl")?,
             did_witness: optional("did-witness.json")?,
             histories: names
                 .iter()
@@ -197,29 +201,33 @@ impl Fetched {
                 .collect::<Result<_, String>>()?,
         })
     }
+
+    fn files(&self) -> HistoryFiles<'_> {
+        HistoryFiles {
+            did_history: self.did_history.as_deref(),
+            did_witnesses: self.did_witness.iter().map(Vec::as_slice).collect(),
+            histories: self
+                .histories
+                .iter()
+                .map(|(log, approvals)| (log.as_slice(), approvals.as_deref()))
+                .collect(),
+        }
+    }
 }
 
 pub fn check_address(
     document: &[u8],
     media_type: &str,
-    fetched: Option<&Fetched>,
-    held_did_histories: &[Vec<u8>],
+    at_address: Option<&Folder>,
+    held: Option<&Folder>,
     now: Time,
 ) -> AddressReport {
     check_at_address(
         &AddressInput {
             document,
             media_type,
-            at_address: fetched.map(|f| AtAddress {
-                did_history: &f.did_history,
-                did_witnesses: f.did_witness.iter().map(Vec::as_slice).collect(),
-                histories: f
-                    .histories
-                    .iter()
-                    .map(|(log, witness)| (log.as_slice(), witness.as_deref()))
-                    .collect(),
-            }),
-            held_did_histories: held_did_histories.iter().map(Vec::as_slice).collect(),
+            at_address: at_address.map(Folder::files),
+            held: held.map(Folder::files),
             now,
         },
         &Policies::default(),
@@ -311,17 +319,13 @@ fn run_address(args: AddressArgs) -> Result<(), String> {
         .media_type
         .as_deref()
         .unwrap_or_else(|| media_type_for(&args.file));
-    let fetched = args.at_address.as_deref().map(Fetched::load).transpose()?;
-    let held = args
-        .held_did_history
-        .iter()
-        .map(|p| read(p))
-        .collect::<Result<Vec<_>, _>>()?;
+    let at_address = args.at_address.as_deref().map(Folder::load).transpose()?;
+    let held = args.held.as_deref().map(Folder::load).transpose()?;
     let report = check_address(
         &read(&args.file)?,
         media_type,
-        fetched.as_ref(),
-        &held,
+        at_address.as_ref(),
+        held.as_ref(),
         now_from(args.now.as_deref())?,
     );
     if args.json {
@@ -334,15 +338,24 @@ fn run_address(args: AddressArgs) -> Result<(), String> {
         println!("{question}\n   {}: {}\n", finding.answer, finding.reason);
     };
     show(
-        "Does the publisher's address confirm this file?",
+        "Is it confirmed that the DID published this file?",
         &report.publisher,
     );
-    show("Is it the newest version there?", &report.newest);
+    show("Is it the newest version?", &report.newest);
     if let Some(did) = &report.named_did {
         println!("The document names: {did}");
     }
     if let Some(url) = &report.did_history_url {
         println!("Its DID history is at: {url}");
+    }
+    if let Some(url) = &report.document_history_url {
+        println!("Its document history is at: {url}");
+    }
+    if let Some(count) = &report.approvals {
+        println!(
+            "Approvals: {} given, {} needed. The DID names the approvers.",
+            count.given, count.needed
+        );
     }
     print_warnings(&report.warnings);
     println!("\nThis tool does not fetch anything. It trusts that you fetched the files just now.");

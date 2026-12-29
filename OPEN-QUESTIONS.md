@@ -23,8 +23,11 @@ Each has one named rule in
 - It works (cases 01 to 05).
 - A valid `doc-vh` history need not have it. Then the answer is "can't tell"
   (case 24).
-- A later record may name a second DID. The checker accepts it if that DID
-  listed the key, and warns that the publisher changed (case 18).
+- The first entry fixes the publisher. A later record that names another DID is
+  not from the publisher, even if that DID listed the key. The answer is "no",
+  with a warning (case 18, and [address case 35](address-cases)). This rule is
+  provisional. **It means a document can't move to another DID.** It must start a
+  new history.
 - Anyone can write any DID in their own history. The DID must also have listed
   the key, or the answer is "no" (case 16).
 
@@ -33,6 +36,12 @@ the DID is needed.
 
 The check at the publisher's address also needs the DID in the document's own
 text. For now that is a line starting `Published by: `. It is provisional too.
+
+**It can cite a DID version.** `publisher` can end in `?versionId=…`, the way
+`did:webvh` points to one version of a DID. That version must be in the DID
+history and list the key that signs the entry. If not, the answer is "no"
+([address cases 33 and 34](address-cases)). Citing is optional, so older
+histories still work.
 
 ## Question 2. Who signs the first entry?
 
@@ -56,6 +65,11 @@ The rule is `first_key_listed_before_history`.
 claimed dates only. It does not show what really happened first. See
 question 3.
 
+**Citing the DID version helps with order.** Its identifier holds a hash, so
+nobody can write it down before that DID version exists. The entry must have come
+after it, whatever the dates say. It does not stop question 3: a thief can cite
+an old DID version too.
+
 **What this means in practice:**
 
 - A publisher who starts a history with an unlisted key cannot repair it. They
@@ -77,7 +91,10 @@ question 3.
 
 ## Question 3. A stolen old key that backdates
 
-**A wrong "yes" here is not acceptable. No fix has been chosen.**
+**A wrong "yes" here is not acceptable.** From saved files alone, no fix has been
+chosen. The two sections after this one are a partial answer: [check at the
+publisher's address](#checking-at-the-publishers-address), with [approvers named
+in the DID](#approvers-named-in-the-did) as an optional extra.
 
 A key is replaced. Later someone steals the old one. They sign an entry and
 date it to when the key was still listed. The dates are only the signer's own
@@ -119,6 +136,7 @@ So it is not the default.
 existed, from someone other than the signer:
 
 - a timestamp from a trusted time service, or a public log;
+- a separate signed list of documents, kept up to date by the publisher;
 - a DID history entry that records the document history's latest `versionId`;
 - witnesses on the document history who check dates, or a watcher that keeps
   copies.
@@ -129,9 +147,9 @@ changing how the checker is called. A backdating rule gets to read it.
 
 ## Checking at the publisher's address
 
-`vh address` is one partial answer to question 3. It believes only what the
-publisher's own address returns. The DID gives that address. The steps are in
-the [README](README.md#check-at-the-publishers-address).
+`vh address` is one partial answer to question 3. The DID gives the publisher's
+address, and the tool asks whether that address holds this exact file. The steps
+are in the [README](README.md#check-at-the-publishers-address).
 
 | What the thief has | A false copy is confirmed? | [Case](address-cases) |
 |---|---|---|
@@ -139,21 +157,79 @@ the [README](README.md#check-at-the-publishers-address).
 | A stolen old key | no | 06, 07, 08 |
 | The signing key in use now | no | 09 |
 | The website, but no key | no | 11 |
-| The website **and** a signing key | **yes. Not solved.** | 17 |
+| The website **and** a signing key | **yes. Not solved without approvers.** | 17 |
 
 So a publisher should keep its signing key off its web server.
 
-**What it costs:** a genuine copy is not confirmed when the address can't be
-reached (case 03). This check does not replace checking from saved files.
+**What it costs:** without approvers, a genuine copy is not confirmed when the
+address can't be reached (case 03).
 
 **Also not solved:** a website that is broken into can serve old files. An old
 version then looks like the newest (case 18).
 
-**Left out:**
+**The history's address (provisional).** The document's text can hold a line
+starting `History address: `. It must be under the address the DID gives, or the
+file is not confirmed (case 36). Otherwise a false copy could send the reader
+anywhere. Without the line, the tool looks at every history in the folder it is
+given.
 
-- Fetching. The tool reads files you fetched. It can't tell how old they are.
-- Where a document's history sits under a DID's address. No specification says.
-  The tool looks at every history in the folder it is given.
+**Left out:** fetching. The tool reads files you fetched. It can't tell how old
+they are.
+
+## Approvers named in the DID
+
+An optional addition to the check above. **The name and the shape are made up
+here.** No specification has them.
+
+The DID document holds a service like this. `witness` has the same shape as VH
+Log's own `witness` parameter. Each `id` is the hash of an approver's key.
+
+```json
+{
+  "id": "#document-approvers",
+  "type": "DocumentApprovers",
+  "serviceEndpoint": "https://publisher.example/",
+  "witness": {
+    "threshold": 2,
+    "witnesses": [{ "id": "Qm…" }, { "id": "Qm…" }, { "id": "Qm…" }]
+  }
+}
+```
+
+**The rule:**
+
+- If the DID names approvers, a file is confirmed only when enough of them have
+  approved it. The address alone is not enough.
+- Enough approvals confirm it even when the address can't be reached. They don't
+  show whether it is the newest version.
+- An approval of one entry covers every entry before it.
+- The approvers in the **newest** DID version count, whatever date the document
+  claims.
+- If the DID names no approvers, nothing changes.
+- If the approvers can't be read, nothing is confirmed (case 32).
+
+| What happens | A false copy is confirmed? | [Case](address-cases) |
+|---|---|---|
+| The website and a signing key are taken | no | 22 |
+| One approver's key is taken too, and used twice | no | 23 |
+| The approvals are from keys the DID doesn't name | no | 24 |
+| Two approvers' keys are taken too | **yes. Not solved.** | 25 |
+| Two replaced approvers' keys are taken | no | 26 |
+| The same, and an old DID history hides the change | **yes. Not solved.** | 27 |
+| The false version is dated before the DID named approvers | no | 30 |
+| The same, and an old DID history hides the approvers | **yes. Not solved.** | 31 |
+
+So a DID should name its approvers from its very first entry. Case 31 is then
+not possible.
+
+**What it costs:**
+
+- A genuine new version is not confirmed until enough approvers sign (case 21).
+- After approvers are replaced, the new ones must approve the newest version of
+  each document (cases 28 and 29).
+
+**`vh check` does not use this rule.** It answers from the signing key, and warns
+with `approvers-not-checked` when the DID names approvers.
 
 # When the DID history given is out of date
 
