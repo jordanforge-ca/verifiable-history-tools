@@ -1,5 +1,9 @@
-//! A `did:webvh` history read from saved bytes, using `didwebvh-rs`, and the
-//! question it has to answer: did this DID list this key at this time?
+//! A DID history read from saved bytes, and the question it has to answer: did
+//! this DID list this key at this time?
+//!
+//! A `did:webvh` history is verified by `didwebvh-rs`. A `did:vh` history is a
+//! VH Log, so it is verified by [`crate::vhlog`] with the rules in
+//! [`crate::didvh`].
 
 use didwebvh_rs::{
     DIDWebVHState, TruncationReason,
@@ -8,10 +12,11 @@ use didwebvh_rs::{
 };
 use serde_json::{Value, json};
 
+use crate::didvh::{self, DidVh};
 use crate::docvh::PREFIX;
 use crate::keys::{self, PublicKey};
 use crate::time::{self, Time};
-use crate::vhlog::{WitnessRule, parse_witness};
+use crate::vhlog::{self, WitnessRule, parse_witness};
 
 /// The type of the service that names approvers. A made-up, provisional name.
 const DOCUMENT_APPROVERS: &str = "DocumentApprovers";
@@ -31,6 +36,11 @@ pub struct DidHistory {
     versions: Vec<DidVersion>,
     /// Why later entries were not accepted, and the time the first of them claims.
     pub problem: Option<(String, Time)>,
+    /// When a `did:vh` history promised its next entry by. From then on, this
+    /// copy says nothing.
+    speaks_until: Option<Time>,
+    /// That time has passed.
+    pub heartbeat_missed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,8 +51,54 @@ pub enum Listing {
 }
 
 impl DidHistory {
-    /// Reads and verifies a `did.jsonl`, keeping the entries that verify.
-    pub fn load(log: &[u8], witness_files: &[&[u8]]) -> Result<Self, String> {
+    /// Reads and verifies a `did.jsonl`, keeping the entries that verify. Its
+    /// first entry says which DID method it follows.
+    pub fn load(log: &[u8], witness_files: &[&[u8]], now: Time) -> Result<Self, String> {
+        match didvh::did_of(log) {
+            Some(did) => Self::load_did_vh(log, witness_files, &DidVh { did }, now),
+            None => Self::load_did_webvh(log, witness_files),
+        }
+    }
+
+    fn load_did_vh(
+        bytes: &[u8],
+        witness_files: &[&[u8]],
+        method: &DidVh,
+        now: Time,
+    ) -> Result<Self, String> {
+        let witnesses =
+            serde_json::to_vec(&merge_witness_files(witness_files)?).map_err(|e| e.to_string())?;
+        let log = vhlog::verify(bytes, Some(&witnesses), method, now)
+            .map_err(|e| format!("the DID history does not verify: {e}"))?;
+        let problem = log.failure.as_ref().map(|failure| {
+            let refused = vhlog::split_lines(bytes)[log.entries.len()];
+            let claimed = serde_json::from_slice::<Value>(refused)
+                .ok()
+                .and_then(|e| time::parse_version_time(e["versionTime"].as_str()?))
+                .unwrap_or(Time::MIN_UTC);
+            (failure.to_string(), claimed)
+        });
+        let versions: Vec<DidVersion> = log
+            .entries
+            .iter()
+            .map(|e| DidVersion {
+                id: e.version_id.clone(),
+                time: e.version_time,
+                document: e.active_state.clone(),
+                deactivated: e.parameters["deactivated"] == true,
+            })
+            .collect();
+        let closed = versions.last().is_some_and(|v| v.deactivated);
+        Ok(DidHistory {
+            scid: log.scid,
+            versions,
+            problem,
+            speaks_until: log.heartbeat_deadline,
+            heartbeat_missed: log.heartbeat_missed && !closed,
+        })
+    }
+
+    fn load_did_webvh(log: &[u8], witness_files: &[&[u8]]) -> Result<Self, String> {
         let text = std::str::from_utf8(log).map_err(|_| "the DID history is not UTF-8")?;
         let entries = DIDWebVHState::parse_log_entries(text)
             .map_err(|e| format!("the DID history cannot be read: {e}"))?;
@@ -89,6 +145,8 @@ impl DidHistory {
                 scid,
                 versions,
                 problem,
+                speaks_until: None,
+                heartbeat_missed: false,
             });
         }
         Err(problem.unwrap_or_else(|| "the DID history is empty".into()))
@@ -150,6 +208,9 @@ impl DidHistory {
             && assertion_keys(&version.document).iter().any(|k| k == key);
 
         if listed {
+            if let Some(why) = self.silent_at(at) {
+                return Listing::CannotTell(why);
+            }
             return match &self.problem {
                 Some((reason, failed_at)) if at >= *failed_at => Listing::CannotTell(format!(
                     "the DID history has an entry that does not verify ({reason}), so what {did} listed on {when} is unknown"
@@ -187,6 +248,18 @@ impl DidHistory {
         Listing::NotListed(format!(
             "{did} did not list the signing key under assertionMethod on {when}"
         ))
+    }
+
+    /// Why this copy says nothing about `at`, when the DID promised a newer
+    /// entry by then and the copy has none.
+    fn silent_at(&self, at: Time) -> Option<String> {
+        let until = self.speaks_until.filter(|until| at >= *until)?;
+        (!self.versions.last().is_some_and(|v| v.deactivated)).then(|| {
+            format!(
+                "the DID promised a new entry by {}, and the DID history given has none. It is out of date, or the DID is no longer in use",
+                time::format(until)
+            )
+        })
     }
 
     /// The same question for the DID version an entry cites. The version's
@@ -259,6 +332,9 @@ impl DidHistory {
                 return Listing::NotListed(format!("{did} was deactivated before {when}"));
             }
             Some(_) => {}
+        }
+        if let Some(why) = self.silent_at(at) {
+            return Listing::CannotTell(why);
         }
         match cited {
             Some(id) if !self.versions.iter().any(|v| v.id == id) => self.missing_version(id),

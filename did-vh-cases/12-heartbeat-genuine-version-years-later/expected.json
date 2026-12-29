@@ -1,0 +1,25 @@
+{
+  "description": "The version is dated before the DID history fell silent, so it still counts.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "yes",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2036-12-01T00:00:00Z",
+    "want": "2.0"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The DID promises regular entries, and the files were saved years ago",
+  "warnings": [
+    "did-heartbeat-missed"
+  ]
+}

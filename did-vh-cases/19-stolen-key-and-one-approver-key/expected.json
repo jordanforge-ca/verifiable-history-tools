@@ -1,0 +1,17 @@
+{
+  "description": "The DID needs two approvers. Without a web address to break into, this is what stops a stolen key.",
+  "expected": {
+    "approvals": 1,
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A false version made with the document key in use and one approver's key",
+  "warnings": []
+}

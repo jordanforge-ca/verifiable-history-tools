@@ -1,0 +1,16 @@
+{
+  "description": "The DID doesn't say which website is the publisher's, so no website can confirm the file.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "fetched",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A website holds the genuine files, and the DID names no approvers or list",
+  "warnings": []
+}

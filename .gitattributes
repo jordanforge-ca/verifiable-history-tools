@@ -2,3 +2,4 @@
 test-cases/** -text
 address-cases/** -text
 list-cases/** -text
+did-vh-cases/** -text

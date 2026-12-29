@@ -1,0 +1,26 @@
+{
+  "description": "The rules for the keys in a DID are the same for did:vh. The first entry cites a DID version.",
+  "expected": {
+    "changes": "yes",
+    "copyVersion": "2.0",
+    "publisher": "yes",
+    "publisherDid": "did:vh:QmeXXBSD6PgN2oqrRJVBi3vpbcto6rpjsP73bMoVfmzQ8r",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The newest recorded version, checked from saved files",
+  "warnings": [
+    "signing-time-unconfirmed"
+  ]
+}

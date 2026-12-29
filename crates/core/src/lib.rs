@@ -1,5 +1,5 @@
 //! Checks a copy of a document against its history (doc-vh on VH Log) and the
-//! history of the DID that is said to have published it (did:webvh).
+//! history of the DID that is said to have published it (did:webvh or did:vh).
 //!
 //! This library reads no files and opens no connections. Bytes go in, a
 //! [`report::Report`] comes out.
@@ -9,6 +9,7 @@
 pub mod address;
 pub mod check;
 pub mod did_history;
+pub mod didvh;
 pub mod docvh;
 pub mod keys;
 pub mod list;

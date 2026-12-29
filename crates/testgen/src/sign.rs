@@ -79,8 +79,21 @@ pub struct Log {
 impl Log {
     /// Writes the first entry. `extra` holds parameters such as `witness`.
     pub async fn start(at: &str, state: Value, next: &[&Key], extra: Value, key: &Key) -> Log {
+        let version = ("specVersion", "vh-log:1.0");
+        Self::start_as(version, at, state, next, extra, key).await
+    }
+
+    /// The same, for an extension with its own specification version parameter.
+    pub async fn start_as(
+        version: (&str, &str),
+        at: &str,
+        state: Value,
+        next: &[&Key],
+        extra: Value,
+        key: &Key,
+    ) -> Log {
         let mut parameters = json!({
-            "specVersion": "vh-log:1.0",
+            version.0: version.1,
             "scid": "{SCID}",
             "nextKeyHashes": next.iter().map(|k| k.hash()).collect::<Vec<_>>(),
         });
@@ -179,6 +192,11 @@ fn merge(into: &mut Value, extra: Value) {
     if let (Some(into), Value::Object(extra)) = (into.as_object_mut(), extra) {
         into.extend(extra);
     }
+}
+
+/// A DID document for a `did:vh` DID, or for the template of one.
+pub fn did_document(id: &str, keys: &[&Key], services: &[Value]) -> Value {
+    with_services(document(id, keys, Style::Reference), services)
 }
 
 /// A did:webvh history being written by `didwebvh-rs`.

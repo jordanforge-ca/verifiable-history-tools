@@ -23,6 +23,7 @@ VH = ROOT / "target" / "debug" / "vh"
 CASES = ROOT / "test-cases"
 ADDRESS_CASES = ROOT / "address-cases"
 LIST_CASES = ROOT / "list-cases"
+DID_VH_CASES = ROOT / "did-vh-cases"
 REPO = "https://github.com/jordanforge-ca/verifiable-history-tools"
 
 QUESTIONS = [
@@ -192,9 +193,9 @@ def list_entry(number):
 
 
 def totals():
-    """The cases in all three folders."""
+    """The cases in all four folders."""
     passed = still_open = 0
-    for cases in (CASES, ADDRESS_CASES, LIST_CASES):
+    for cases in (CASES, ADDRESS_CASES, LIST_CASES, DID_VH_CASES):
         run = subprocess.run([VH, "test", cases], capture_output=True, text=True, check=True)
         found = re.search(r"(\d+) passed, (\d+) open \(not solved\), (\d+) failed", run.stdout)
         passed += int(found.group(1))

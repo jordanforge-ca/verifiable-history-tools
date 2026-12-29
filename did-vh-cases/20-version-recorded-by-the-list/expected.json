@@ -1,0 +1,17 @@
+{
+  "description": "The list confirms it with no website.",
+  "expected": {
+    "confirmedBy": "list",
+    "newest": "cant_tell",
+    "publisher": "yes"
+  },
+  "inputs": {
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A saved copy of a version the DID's list records",
+  "warnings": []
+}

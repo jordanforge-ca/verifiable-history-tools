@@ -106,7 +106,7 @@ pub fn check(input: &CheckInput<'_>, policies: &Policies) -> Report {
     let did_histories: Vec<Result<DidHistory, String>> = input
         .did_histories
         .iter()
-        .map(|bytes| DidHistory::load(bytes, &input.did_witnesses))
+        .map(|bytes| DidHistory::load(bytes, &input.did_witnesses, input.now))
         .collect();
     for history in &did_histories {
         match history {
@@ -118,6 +118,13 @@ pub fn check(input: &CheckInput<'_>, policies: &Policies) -> Report {
                 format!("Part of a DID history does not count: {reason}"),
             )),
             Err(reason) => warnings.push(Warning::new("did-history-unusable", reason.clone())),
+            Ok(DidHistory {
+                heartbeat_missed: true,
+                ..
+            }) => warnings.push(Warning::new(
+                "did-heartbeat-missed",
+                "The DID promised regular entries, and the DID history given has stopped. It is out of date, or the DID is no longer in use.",
+            )),
             Ok(_) => {}
         }
     }

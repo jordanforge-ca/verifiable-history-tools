@@ -1,0 +1,25 @@
+{
+  "description": "Not solved, as in test case 34. A heartbeat stops it (case 13).",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "openQuestion": "did:vh, a DID with no web address",
+  "status": "open",
+  "title": "The same, with a DID history saved before the removal",
+  "warnings": [
+    "did-history-ends-before-entry"
+  ]
+}

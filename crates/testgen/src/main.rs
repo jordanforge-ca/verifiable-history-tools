@@ -1,4 +1,4 @@
-//! Writes `test-cases/`, `address-cases/` and `list-cases/`. Run with `cargo run -p vh-testgen`.
+//! Writes `test-cases/`, `address-cases/`, `list-cases/` and `did-vh-cases/`. Run with `cargo run -p vh-testgen`.
 //!
 //! The expected answers are written by hand here. They say what the right
 //! answer is, which for an open case is not what the checker says today.
@@ -6,6 +6,7 @@
 //! **The keys are made from fixed public labels. Never use them for real.**
 
 mod address;
+mod did_vh;
 mod list;
 #[cfg(test)]
 mod log_rules;
@@ -282,6 +283,7 @@ async fn main() -> std::io::Result<()> {
         (root("test-cases"), cases),
         (root("address-cases"), address::cases().await),
         (root("list-cases"), list::cases().await),
+        (root("did-vh-cases"), did_vh::cases().await),
     ] {
         for case in &cases {
             case.write(&folder)?;
