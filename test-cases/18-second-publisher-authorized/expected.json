@@ -1,9 +1,9 @@
 {
-  "description": "The version is attributed to the second DID, with a warning that the publisher changed.",
+  "description": "The first entry fixes the publisher, so the version is not from either DID.",
   "expected": {
-    "changes": "yes",
-    "publisher": "yes",
-    "publisherDid": "did:webvh:QmZnT5vvF3KAKGCtT74211eymhL5dVtvChnGh8pZ1kvnxe:other.example",
+    "changes": "no",
+    "publisher": "no",
+    "publisherDid": null,
     "savedFiles": "yes",
     "version": "cant_tell",
     "what": "yes"

@@ -1,0 +1,17 @@
+{
+  "description": "The address does not hold it.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A stolen used key makes a false version, and the address was reached",
+  "warnings": []
+}

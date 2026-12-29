@@ -1,0 +1,18 @@
+{
+  "description": "Not solved. Nothing in the saved files shows that the approvers were replaced.",
+  "expected": {
+    "approvals": 2,
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "openQuestion": "approvers named in the DID",
+  "status": "open",
+  "title": "The same keys, and an old DID history that hides the change of approvers",
+  "warnings": []
+}

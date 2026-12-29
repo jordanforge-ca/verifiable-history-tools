@@ -138,9 +138,26 @@ impl Log {
         }
     }
 
+    /// The `versionId` of entry `number`.
+    pub fn version_id(&self, number: usize) -> &str {
+        &self.ids[number - 1]
+    }
+
     /// A witness proof file approving the first `count` entries.
     pub async fn witness_file(&self, witness: &Key, count: usize) -> String {
         witness_file(&self.ids[..count], witness).await
+    }
+
+    /// A witness proof file in which each of these keys approves the newest
+    /// entry, and with it every entry before.
+    pub async fn approved_by(&self, keys: &[Key]) -> String {
+        let id = self.ids.last().expect("has a first entry");
+        let mut proofs = Vec::new();
+        for key in keys {
+            let data = json!({ "versionId": id });
+            proofs.push(key.sign(&data, "2025-01-01T00:00:00Z").await);
+        }
+        format!("{}\n", json!([{ "versionId": id, "proof": proofs }]))
     }
 }
 
@@ -167,6 +184,8 @@ fn merge(into: &mut Value, extra: Value) {
 /// A did:webvh history being written by `didwebvh-rs`.
 pub struct Did {
     state: DIDWebVHState,
+    /// The DID document's `service` property, for the next entry.
+    pub services: Vec<Value>,
     pub id: String,
 }
 
@@ -204,6 +223,13 @@ fn document(id: &str, keys: &[&Key], style: Style) -> Value {
     document
 }
 
+fn with_services(mut document: Value, services: &[Value]) -> Value {
+    if !services.is_empty() {
+        document["service"] = json!(services);
+    }
+    document
+}
+
 impl Did {
     pub async fn create(
         at: &str,
@@ -213,6 +239,31 @@ impl Did {
         keys: &[&Key],
         style: Style,
         witness: Option<&Key>,
+    ) -> Did {
+        Self::create_with(
+            at,
+            version,
+            domain,
+            controller,
+            keys,
+            style,
+            witness,
+            vec![],
+        )
+        .await
+    }
+
+    /// The same, with services in the first DID document.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_with(
+        at: &str,
+        version: Version,
+        domain: &str,
+        controller: &Key,
+        keys: &[&Key],
+        style: Style,
+        witness: Option<&Key>,
+        services: Vec<Value>,
     ) -> Did {
         let template = format!("did:webvh:{{SCID}}:{domain}");
         let parameters = Parameters {
@@ -233,14 +284,18 @@ impl Did {
         let entry = state
             .create_log_entry(
                 Some(system_time(at)),
-                &document(&template, keys, style),
+                &with_services(document(&template, keys, style), &services),
                 &parameters,
                 &controller.secret,
             )
             .await
             .expect("the DID can be created");
         let id = entry.get_state()["id"].as_str().expect("an id").to_string();
-        Did { state, id }
+        Did {
+            state,
+            services,
+            id,
+        }
     }
 
     /// Replaces the keys in the DID document. `new_controller` also replaces
@@ -262,7 +317,7 @@ impl Did {
         if let Some(next) = new_controller {
             parameters.update_keys = Some(Arc::new(vec![Multibase::new(next.multikey.clone())]));
         }
-        let document = document(&self.id, keys, Style::Reference);
+        let document = with_services(document(&self.id, keys, Style::Reference), &self.services);
         self.state
             .create_log_entry(
                 Some(system_time(at)),
@@ -293,6 +348,12 @@ impl Did {
         entry["versionId"] = json!(format!("{number}-{}", jcs_hash(&entry).expect("hashable")));
         entry["proof"] = json!([controller.sign(&entry, at).await]);
         format!("{}{entry}\n", self.jsonl())
+    }
+
+    /// The `versionId` of the newest entry.
+    pub fn version_id(&self) -> String {
+        let last = self.state.log_entries().last().expect("has a first entry");
+        last.log_entry.get_version_id().to_string()
     }
 
     pub fn jsonl(&self) -> String {

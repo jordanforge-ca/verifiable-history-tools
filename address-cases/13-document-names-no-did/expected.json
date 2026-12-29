@@ -1,0 +1,16 @@
+{
+  "description": "Without the DID there is no address to ask.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A genuine file whose text does not name its DID",
+  "warnings": []
+}

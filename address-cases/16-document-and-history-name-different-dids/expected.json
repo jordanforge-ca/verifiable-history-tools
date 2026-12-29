@@ -1,0 +1,17 @@
+{
+  "description": "The history is genuine, but it is not from the DID the document names.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The document's text names one DID and its history names another",
+  "warnings": []
+}

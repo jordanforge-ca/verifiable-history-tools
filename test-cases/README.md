@@ -58,6 +58,7 @@ Other files are named by `expected.json`.
 | `historyWitness` | Optional. |
 | `didHistories`, `didWitnesses` | Lists. Optional. |
 | `otherHistories` | Other saved copies of the history. Optional. |
+| `lists` | Copies of the DID's signed list, if it names one. Approvals are in `NAME-witness.json` beside each. Optional. |
 | `want` | `latest` (the default) or a version such as `1.0`. |
 | `date` | Ask which version applied on this date (`YYYY-MM-DD`, end of day UTC). Use instead of `want`. |
 | `logId` | Optional. The `doc-vh:` identifier the reader expects. |
@@ -75,7 +76,9 @@ Each answer is `yes`, `no` or `cant_tell`. All five are given for `check`.
 | `changes` | Is every change shown with the DID that signed it? |
 | `savedFiles` | Could every check be done from the saved files? |
 
-`copyVersion` and `publisherDid` are optional extra checks.
+`copyVersion`, `publisherDid` and `recordedByList` are optional extra checks.
+`recordedByList` says whether the DID's list records this version, not only the
+document.
 
 For `vhlog` the history is checked as VH Log only, with no extension. The keys
 are `valid` (every entry verifies), `entries` (how many verify) and
@@ -95,7 +98,9 @@ Codes that must be among the warnings. Extra warnings are allowed.
 | `did-history-unusable` | A DID history could not be used at all. |
 | `history-forked` | Two copies verify but differ. |
 | `line-endings` | Changing CRLF to LF would give a match. |
-| `publisher-changed` | A later record names a different DID. |
+| `publisher-changed` | A later record names a different DID from the first. It does not count. |
+| `approvers-not-checked` | The DID names approvers for its documents. `vh check` does not check them. |
+| `version-not-recorded-by-list` | The DID's list names the document, but not this version. |
 | `copy-names-another-history` | The copy states a different `doc-vh:` identifier. |
 
 ## Open cases

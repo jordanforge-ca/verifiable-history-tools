@@ -8,8 +8,15 @@ use didwebvh_rs::{
 };
 use serde_json::{Value, json};
 
+use crate::docvh::PREFIX;
 use crate::keys::{self, PublicKey};
 use crate::time::{self, Time};
+use crate::vhlog::{WitnessRule, parse_witness};
+
+/// The type of the service that names approvers. A made-up, provisional name.
+const DOCUMENT_APPROVERS: &str = "DocumentApprovers";
+/// The type of the service that names the DID's list. Also made up.
+const DOCUMENT_LIST: &str = "DocumentList";
 
 struct DidVersion {
     id: String,
@@ -180,6 +187,100 @@ impl DidHistory {
         Listing::NotListed(format!(
             "{did} did not list the signing key under assertionMethod on {when}"
         ))
+    }
+
+    /// The same question for the DID version an entry cites. The version's
+    /// identifier holds a hash, so nobody could know it before it existed.
+    pub fn lookup_version(&self, version_id: &str, key: &PublicKey) -> Listing {
+        match self.versions.iter().find(|v| v.id == version_id) {
+            Some(v) if !v.deactivated && assertion_keys(&v.document).contains(key) => {
+                Listing::Listed
+            }
+            Some(_) => Listing::NotListed(format!(
+                "the DID version it cites, {version_id}, does not list the signing key"
+            )),
+            None => self.missing_version(version_id),
+        }
+    }
+
+    /// The approvers this DID says its documents need, if any. The newest DID
+    /// document counts, whatever date an entry claims for itself. Provisional:
+    /// see "Approvers named in the DID" in `OPEN-QUESTIONS.md`.
+    pub fn document_approvers(&self) -> Result<Option<WitnessRule>, String> {
+        match self.only_service(DOCUMENT_APPROVERS) {
+            Err(()) => Err("the DID names approvers for its documents twice".into()),
+            Ok(None) => Ok(None),
+            Ok(Some(service)) => parse_witness(&service["witness"])
+                .ok_or_else(|| "the DID names approvers in a way that cannot be read".into()),
+        }
+    }
+
+    /// The `doc-vh:` name of the list of documents this DID names, if any. The
+    /// newest DID document counts. Provisional: see "A signed list of
+    /// documents" in `OPEN-QUESTIONS.md`.
+    pub fn document_list(&self) -> Result<Option<&str>, String> {
+        match self.only_service(DOCUMENT_LIST) {
+            Err(()) => Err("the DID names more than one list of its documents".into()),
+            Ok(None) => Ok(None),
+            Ok(Some(service)) => match service["list"].as_str() {
+                Some(name) if name.starts_with(PREFIX) => Ok(Some(name)),
+                _ => Err("the DID names a list in a way that cannot be read".into()),
+            },
+        }
+    }
+
+    /// The one service of this type in the newest DID document. `Err` when
+    /// there is more than one.
+    fn only_service(&self, kind: &str) -> Result<Option<&Value>, ()> {
+        let newest = self.versions.iter().rev().find(|v| !v.deactivated);
+        let mut services = newest
+            .and_then(|v| v.document["service"].as_array())
+            .into_iter()
+            .flatten()
+            .filter(|s| s["type"] == kind);
+        match (services.next(), services.next()) {
+            (_, Some(_)) => Err(()),
+            (service, None) => Ok(service),
+        }
+    }
+
+    /// For a DID that names a list: whether the DID was in use at `at`, and has
+    /// the version cited, if one is. Keys do not matter here.
+    pub fn in_use(&self, did: &str, at: Time, cited: Option<&str>) -> Listing {
+        let when = time::format(at);
+        if let Some((reason, _)) = &self.problem {
+            return Listing::CannotTell(format!(
+                "the DID history has an entry that does not verify ({reason}), so which list {did} names now is unknown"
+            ));
+        }
+        match self.versions.iter().rev().find(|v| v.time <= at) {
+            None => return Listing::NotListed(format!("{did} did not exist yet on {when}")),
+            Some(v) if v.deactivated => {
+                return Listing::NotListed(format!("{did} was deactivated before {when}"));
+            }
+            Some(_) => {}
+        }
+        match cited {
+            Some(id) if !self.versions.iter().any(|v| v.id == id) => self.missing_version(id),
+            _ => Listing::Listed,
+        }
+    }
+
+    /// The answer for a cited DID version that this copy does not have.
+    fn missing_version(&self, version_id: &str) -> Listing {
+        let later = version_id
+            .split_once('-')
+            .and_then(|(number, _)| number.parse::<usize>().ok())
+            .is_some_and(|number| number > self.versions.len());
+        if later {
+            Listing::CannotTell(format!(
+                "the DID history given ends before the version it cites, {version_id}"
+            ))
+        } else {
+            Listing::NotListed(format!(
+                "the DID version it cites, {version_id}, is not in the DID history"
+            ))
+        }
     }
 
     /// Whether the newest DID document we hold still lists the key.

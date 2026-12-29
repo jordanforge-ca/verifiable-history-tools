@@ -1,0 +1,18 @@
+{
+  "description": "Two of the three approvers the DID names approved it, and the address holds it.",
+  "expected": {
+    "approvals": 2,
+    "confirmedBy": "address, approvers",
+    "newest": "yes",
+    "publisher": "yes"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The newest version, approved, and the address was reached",
+  "warnings": []
+}

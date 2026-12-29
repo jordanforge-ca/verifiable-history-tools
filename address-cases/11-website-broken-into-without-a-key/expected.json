@@ -1,0 +1,16 @@
+{
+  "description": "The address holds the false file. The DID never listed the key that signed it.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "no"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The website is broken into, but no signing key is taken",
+  "warnings": []
+}

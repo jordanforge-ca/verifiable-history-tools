@@ -1,0 +1,25 @@
+{
+  "description": "The history lacks the entry the list records, so it is refused.",
+  "expected": {
+    "changes": "no",
+    "publisher": "no",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The same, after the list records the last good entry",
+  "warnings": []
+}

@@ -1,0 +1,17 @@
+{
+  "description": "The reader's own copy shows that the key had been removed.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "no"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The website is broken into and serves an old DID history, but the reader has a newer one",
+  "warnings": []
+}

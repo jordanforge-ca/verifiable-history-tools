@@ -1,0 +1,28 @@
+{
+  "description": "Not solved until the list records a good entry (case 17). The reader has only this copy.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "openQuestion": "a signed list of documents",
+  "status": "open",
+  "title": "A stolen key makes another version in place of the entry it once signed",
+  "warnings": [
+    "version-not-recorded-by-list"
+  ]
+}

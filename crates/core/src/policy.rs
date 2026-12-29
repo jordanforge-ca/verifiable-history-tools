@@ -13,18 +13,31 @@ use crate::time::{self, Time};
 
 /// Open question 1: how does a document name its DID?
 pub trait PublisherNaming {
-    fn publisher(&self, version_record: &Value) -> Option<String>;
+    fn publisher(&self, version_record: &Value) -> Option<Publisher>;
 }
 
-/// Provisional: an extra `publisher` property in the version record.
+/// The DID a version record names, and the DID version it cites, if any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Publisher {
+    pub did: String,
+    pub version_id: Option<String>,
+}
+
+/// Provisional: an extra `publisher` property in the version record. It holds
+/// a DID, or a DID with `?versionId=` to cite one version of it.
 pub struct PublisherProperty;
 
 impl PublisherNaming for PublisherProperty {
-    fn publisher(&self, version_record: &Value) -> Option<String> {
-        version_record
-            .get("publisher")?
-            .as_str()
-            .map(str::to_string)
+    fn publisher(&self, version_record: &Value) -> Option<Publisher> {
+        let text = version_record.get("publisher")?.as_str()?;
+        let (did, version_id) = match text.split_once("?versionId=") {
+            Some((did, version_id)) => (did, Some(version_id.to_string())),
+            None => (text, None),
+        };
+        Some(Publisher {
+            did: did.to_string(),
+            version_id,
+        })
     }
 }
 

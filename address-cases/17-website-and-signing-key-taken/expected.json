@@ -1,0 +1,17 @@
+{
+  "description": "Not solved unless the DID names approvers (case 22). The false version is at the real address and signed with a real key.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "openQuestion": "question 3",
+  "status": "open",
+  "title": "The website is broken into and a signing key is taken",
+  "warnings": []
+}

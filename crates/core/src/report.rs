@@ -97,7 +97,8 @@ pub struct Change {
     pub what: String,
     /// The DID the version record names.
     pub did: Option<String>,
-    /// Whether that DID listed every signing key on that date.
+    /// Whether that DID stands behind the entry. Without a list: it listed every
+    /// signing key on that date. With one: its list names this document.
     pub did_listed_key: Answer,
     pub signing_keys: Vec<String>,
 }
@@ -110,6 +111,10 @@ pub struct Report {
     pub copy: Option<CopyInfo>,
     /// Set only when question 3 is "yes".
     pub publisher_did: Option<String>,
+    /// The `doc-vh:` name of the list the DID names, if it names one.
+    pub document_list: Option<String>,
+    /// Whether that list records this version, not only the document.
+    pub recorded_by_list: bool,
     pub log_id: Option<String>,
     pub changes: Vec<Change>,
     pub warnings: Vec<Warning>,
