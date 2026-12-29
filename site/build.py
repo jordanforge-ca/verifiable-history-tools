@@ -21,6 +21,8 @@ SITE = ROOT / "site"
 OUT = ROOT / "target" / "site"
 VH = ROOT / "target" / "debug" / "vh"
 CASES = ROOT / "test-cases"
+ADDRESS_CASES = ROOT / "address-cases"
+LIST_CASES = ROOT / "list-cases"
 REPO = "https://github.com/jordanforge-ca/verifiable-history-tools"
 
 QUESTIONS = [
@@ -37,6 +39,7 @@ DESCRIBED = {
     "01": "yes cant_tell yes yes yes",
     "02": "yes no yes yes yes",
     "06": "no cant_tell cant_tell yes yes",
+    "08": "yes yes yes yes yes",
     "16": "yes cant_tell no no yes",
     "24": "yes cant_tell cant_tell cant_tell no",
     "31": "yes cant_tell yes yes yes",
@@ -45,20 +48,50 @@ DESCRIBED = {
     "35": "yes cant_tell no no yes",
 }
 
+# The same for the address check: is the copy confirmed as the DID's?
+DESCRIBED_ADDRESS = {
+    "01": "yes",
+    "03": "cant_tell",
+    "09": "cant_tell",
+    "17": "yes",
+    "18": "yes",
+    "20": "yes",
+    "21": "cant_tell",
+    "22": "cant_tell",
+    "25": "yes",
+    "27": "yes",
+    "31": "yes",
+}
 
-def folder(number):
-    return next(CASES.glob(f"{number}-*"))
+# The same for the signed list: is it shown that the DID published it? The open
+# cases, 16, 18, 19 and 25, are described as known limits.
+DESCRIBED_LIST = {
+    "02": "yes",
+    "03": "yes",
+    "08": "cant_tell",
+    "10": "cant_tell",
+    "16": "yes",
+    "17": "no",
+    "18": "yes",
+    "19": "yes",
+}
+
+
+def folder(number, cases=CASES):
+    return next(cases.glob(f"{number}-*"))
 
 
 def check(number):
     """Run the checker on one case, with the inputs its expected.json names."""
     case = folder(number)
     inputs = json.loads((case / "expected.json").read_text())["inputs"]
-    known = {"document", "history", "didHistories", "now"}
+    known = {"document", "history", "didHistories", "now", "want"}
     if set(inputs) - known:
         sys.exit(f"case {number}: build.py does not know {set(inputs) - known}")
     command = [VH, "check", case / inputs["document"], "--json"]
     command += ["--history", case / inputs["history"], "--now", inputs["now"]]
+    if "want" in inputs:
+        command += ["--want", inputs["want"]]
     for name in inputs["didHistories"]:
         command += ["--did-history", case / name]
     run = subprocess.run(command, capture_output=True, text=True, check=True)
@@ -67,6 +100,41 @@ def check(number):
     if list(answers.values()) != DESCRIBED[number].split():
         sys.exit(f"case {number}: the page describes other answers than {answers}")
     return answers
+
+
+def check_address(number):
+    """Stop if the address check's answer is not the one the words describe."""
+    case = folder(number, ADDRESS_CASES)
+    inputs = json.loads((case / "expected.json").read_text())["inputs"]
+    known = {"document", "atAddress", "held", "now"}
+    if set(inputs) - known:
+        sys.exit(f"address case {number}: build.py does not know {set(inputs) - known}")
+    command = [VH, "address", case / inputs["document"], "--json", "--now", inputs["now"]]
+    if "atAddress" in inputs:
+        command += ["--at-address", case / inputs["atAddress"]]
+    if "held" in inputs:
+        command += ["--held", case / inputs["held"]]
+    run = subprocess.run(command, capture_output=True, text=True, check=True)
+    answer = json.loads(run.stdout)["publisher"]["answer"]
+    if answer != DESCRIBED_ADDRESS[number]:
+        sys.exit(f"address case {number}: the page describes another answer than {answer}")
+
+
+def check_list(number):
+    """The checker finds the histories and the list beside the document."""
+    case = folder(number, LIST_CASES)
+    inputs = json.loads((case / "expected.json").read_text())["inputs"]
+    names = {"didHistories": ["did.jsonl"], "history": "doc.jsonl", "lists": ["list.jsonl"]}
+    if {k: v for k, v in inputs.items() if k not in ("document", "now", "want")} != names:
+        sys.exit(f"list case {number}: build.py does not know these inputs: {inputs}")
+    command = [VH, "check", case / inputs["document"], "--json", "--now", inputs["now"]]
+    if "want" in inputs:
+        command += ["--want", inputs["want"]]
+    run = subprocess.run(command, capture_output=True, text=True, check=True)
+    answer = json.loads(run.stdout)["questions"]["publisher"]["answer"]
+    if answer != DESCRIBED_LIST[number]:
+        sys.exit(f"list case {number}: the page describes another answer than {answer}")
+    return answer
 
 
 def chip(answer):
@@ -83,8 +151,10 @@ def document(number):
 
 def answers(number):
     found = check(number)
+    wanted = json.loads((folder(number) / "expected.json").read_text())["inputs"].get("want")
+    labels = {"version": f"Is it version {wanted}, the one we want?"} if wanted else {}
     rows = "".join(
-        f"<div><dt>{question}</dt><dd>{chip(found[key])}</dd></div>"
+        f"<div><dt>{labels.get(key, question)}</dt><dd>{chip(found[key])}</dd></div>"
         for key, question in QUESTIONS
     )
     return f'<dl class="answers">{rows}</dl>'
@@ -101,10 +171,34 @@ def record(number):
     return re.sub(r'(  "publisher": .*?)(,?)\n', r"<mark>\1</mark>\2\n", text)
 
 
+def last_state(number, name):
+    log = (folder(number, LIST_CASES) / name).read_text()
+    return json.loads(log.splitlines()[-1])["state"]
+
+
+def as_code(value):
+    return html.escape(shorten(json.dumps(value, indent=2)), quote=False)
+
+
+def list_service(number):
+    """The service in the DID document that names the list."""
+    services = last_state(number, "did.jsonl")["service"]
+    return as_code(next(x for x in services if x["type"] == "DocumentList"))
+
+
+def list_entry(number):
+    """The list's newest record."""
+    return as_code({"records": last_state(number, "list.jsonl")["records"][-1:]})
+
+
 def totals():
-    run = subprocess.run([VH, "test", CASES], capture_output=True, text=True, check=True)
-    found = re.search(r"(\d+) passed, (\d+) open \(not solved\), (\d+) failed", run.stdout)
-    passed, still_open, _ = map(int, found.groups())
+    """The cases in all three folders."""
+    passed = still_open = 0
+    for cases in (CASES, ADDRESS_CASES, LIST_CASES):
+        run = subprocess.run([VH, "test", cases], capture_output=True, text=True, check=True)
+        found = re.search(r"(\d+) passed, (\d+) open \(not solved\), (\d+) failed", run.stdout)
+        passed += int(found.group(1))
+        still_open += int(found.group(2))
     return {"cases": passed + still_open, "passed": passed, "open": still_open}
 
 
@@ -114,12 +208,27 @@ def fill(match):
         return str(TOTALS[argument])
     if name == "files":
         return f"{REPO}/tree/main/test-cases/{folder(argument).name}"
+    if name == "list":
+        return chip(check_list(argument))
     if name == "publisher":
         return chip(check(argument)["publisher"])
-    return {"document": document, "answers": answers, "record": record}[name](argument)
+    parts = {
+        "document": document,
+        "answers": answers,
+        "record": record,
+        "listservice": list_service,
+        "listentry": list_entry,
+    }
+    return parts[name](argument)
 
 
 TOTALS = totals()
+for number in DESCRIBED_ADDRESS:
+    check_address(number)
+for number in DESCRIBED_LIST:
+    check_list(number)
+for number in ("31", "33", "34", "35"):  # The known limits and question 3.
+    check(number)
 page = re.sub(r"\{\{(.+?)\}\}", fill, (SITE / "index.html").read_text())
 shutil.rmtree(OUT, ignore_errors=True)
 OUT.mkdir(parents=True)
