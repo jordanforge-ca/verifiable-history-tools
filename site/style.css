@@ -33,18 +33,18 @@ code { font-family: var(--font-mono); font-size: 0.93em; }
 .enables li { padding-top: var(--space-3); border-top: 4px solid var(--brand-green); }
 .enables b { display: block; }
 
-.plain { display: grid; gap: var(--space-3); max-width: var(--measure); padding-left: 1.2em; }
-.part > .plain, .part > h3 { width: 100%; }
+.plain { display: grid; gap: var(--space-3); padding-left: 1.2em; }
 .process { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--space-5); padding-left: 1.2em; }
 
 /* Questions */
-.question { display: grid; gap: var(--space-4); padding: clamp(var(--space-5), 4vw, var(--space-6)); border-radius: var(--radius-panel); background: var(--ground); }
+.question { display: grid; gap: var(--space-4); padding: clamp(var(--space-5), 4vw, var(--space-6)); border: 2px solid var(--line); border-radius: var(--radius-panel); background: var(--ground); }
+#question-3 .columns { grid-template-columns: 1fr 1.6fr; }
 .question .heading-2 { display: flex; gap: var(--space-3); align-items: baseline; }
 .question ul { padding-left: 1.2em; max-width: var(--measure); }
 .question li + li { margin-top: var(--space-2); }
 .number { flex: none; width: 1.5em; height: 1.5em; border-radius: 6px; background: var(--brand-navy); color: #fff; text-align: center; line-height: 1.5em; }
 .columns { display: grid; grid-template-columns: 1fr 1.25fr; gap: var(--space-5); align-items: start; }
-.columns > div { display: grid; gap: var(--space-4); }
+.columns > div { display: grid; gap: var(--space-4); min-width: 0; }
 .vh-code { font-size: 15px; }
 .vh-code mark { background: var(--brand-lime); color: var(--brand-navy); }
 
@@ -54,6 +54,7 @@ code { font-family: var(--font-mono); font-size: 0.93em; }
 .compare, .answers { margin: 0; max-width: 640px; }
 .compare > div, .answers > div { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: 10px 0; border-top: 1px solid var(--line); }
 .compare > div:last-child, .answers > div:last-child { border-bottom: 1px solid var(--line); }
+.part > .compare { max-width: 1080px; margin: var(--space-5) auto 0; }
 dd { flex: none; margin: 0; }
 
 /* Situations */
@@ -75,5 +76,5 @@ footer a { display: inline-block; padding-block: 8px; }
   .link-back::after { transform: scaleY(-1); }
 }
 @media (max-width: 760px) {
-  .columns, .situation, .parts { grid-template-columns: 1fr; }
+  .columns, #question-3 .columns, .situation, .parts { grid-template-columns: 1fr; }
 }

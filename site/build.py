@@ -22,6 +22,7 @@ OUT = ROOT / "target" / "site"
 VH = ROOT / "target" / "debug" / "vh"
 CASES = ROOT / "test-cases"
 ADDRESS_CASES = ROOT / "address-cases"
+LIST_CASES = ROOT / "list-cases"
 REPO = "https://github.com/jordanforge-ca/verifiable-history-tools"
 
 QUESTIONS = [
@@ -60,6 +61,19 @@ DESCRIBED_ADDRESS = {
     "25": "yes",
     "27": "yes",
     "31": "yes",
+}
+
+# The same for the signed list: is it shown that the DID published it? The open
+# cases, 16, 18, 19 and 25, are described as known limits.
+DESCRIBED_LIST = {
+    "02": "yes",
+    "03": "yes",
+    "08": "cant_tell",
+    "10": "cant_tell",
+    "16": "yes",
+    "17": "no",
+    "18": "yes",
+    "19": "yes",
 }
 
 
@@ -106,6 +120,23 @@ def check_address(number):
         sys.exit(f"address case {number}: the page describes another answer than {answer}")
 
 
+def check_list(number):
+    """The checker finds the histories and the list beside the document."""
+    case = folder(number, LIST_CASES)
+    inputs = json.loads((case / "expected.json").read_text())["inputs"]
+    names = {"didHistories": ["did.jsonl"], "history": "doc.jsonl", "lists": ["list.jsonl"]}
+    if {k: v for k, v in inputs.items() if k not in ("document", "now", "want")} != names:
+        sys.exit(f"list case {number}: build.py does not know these inputs: {inputs}")
+    command = [VH, "check", case / inputs["document"], "--json", "--now", inputs["now"]]
+    if "want" in inputs:
+        command += ["--want", inputs["want"]]
+    run = subprocess.run(command, capture_output=True, text=True, check=True)
+    answer = json.loads(run.stdout)["questions"]["publisher"]["answer"]
+    if answer != DESCRIBED_LIST[number]:
+        sys.exit(f"list case {number}: the page describes another answer than {answer}")
+    return answer
+
+
 def chip(answer):
     return f'<span class="answer answer-{answer}">{WORDS[answer]}</span>'
 
@@ -140,20 +171,34 @@ def record(number):
     return re.sub(r'(  "publisher": .*?)(,?)\n', r"<mark>\1</mark>\2\n", text)
 
 
-def approvers(number):
-    """The service that names approvers, with its identifiers shortened."""
-    log = (folder(number, ADDRESS_CASES) / "carried" / "did.jsonl").read_text()
-    services = json.loads(log.splitlines()[-1])["state"]["service"]
-    service = next(x for x in services if x["type"] == "DocumentApprovers")
-    text = shorten(json.dumps(service, indent=2))
-    text = re.sub(r'\{\s+("id": "Qm.*?")\s+\}', r"{ \1 }", text)
-    return html.escape(text, quote=False)
+def last_state(number, name):
+    log = (folder(number, LIST_CASES) / name).read_text()
+    return json.loads(log.splitlines()[-1])["state"]
+
+
+def as_code(value):
+    return html.escape(shorten(json.dumps(value, indent=2)), quote=False)
+
+
+def list_service(number):
+    """The service in the DID document that names the list."""
+    services = last_state(number, "did.jsonl")["service"]
+    return as_code(next(x for x in services if x["type"] == "DocumentList"))
+
+
+def list_entry(number):
+    """The list's newest record."""
+    return as_code({"records": last_state(number, "list.jsonl")["records"][-1:]})
 
 
 def totals():
-    run = subprocess.run([VH, "test", CASES], capture_output=True, text=True, check=True)
-    found = re.search(r"(\d+) passed, (\d+) open \(not solved\), (\d+) failed", run.stdout)
-    passed, still_open, _ = map(int, found.groups())
+    """The cases in all three folders."""
+    passed = still_open = 0
+    for cases in (CASES, ADDRESS_CASES, LIST_CASES):
+        run = subprocess.run([VH, "test", cases], capture_output=True, text=True, check=True)
+        found = re.search(r"(\d+) passed, (\d+) open \(not solved\), (\d+) failed", run.stdout)
+        passed += int(found.group(1))
+        still_open += int(found.group(2))
     return {"cases": passed + still_open, "passed": passed, "open": still_open}
 
 
@@ -163,16 +208,25 @@ def fill(match):
         return str(TOTALS[argument])
     if name == "files":
         return f"{REPO}/tree/main/test-cases/{folder(argument).name}"
-    if name == "address":
-        return f"{REPO}/tree/main/address-cases/{folder(argument.removeprefix('files '), ADDRESS_CASES).name}"
+    if name == "list":
+        return chip(check_list(argument))
     if name == "publisher":
         return chip(check(argument)["publisher"])
-    return {"document": document, "answers": answers, "record": record, "approvers": approvers}[name](argument)
+    parts = {
+        "document": document,
+        "answers": answers,
+        "record": record,
+        "listservice": list_service,
+        "listentry": list_entry,
+    }
+    return parts[name](argument)
 
 
 TOTALS = totals()
 for number in DESCRIBED_ADDRESS:
     check_address(number)
+for number in DESCRIBED_LIST:
+    check_list(number)
 for number in ("31", "33", "34", "35"):  # The known limits and question 3.
     check(number)
 page = re.sub(r"\{\{(.+?)\}\}", fill, (SITE / "index.html").read_text())
