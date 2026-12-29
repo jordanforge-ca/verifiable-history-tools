@@ -1,0 +1,287 @@
+//! A `did:webvh` history read from saved bytes, using `didwebvh-rs`, and the
+//! question it has to answer: did this DID list this key at this time?
+
+use didwebvh_rs::{
+    DIDWebVHState, TruncationReason,
+    log_entry::LogEntryMethods,
+    log_entry_state::{LogEntryState, LogEntryValidationStatus},
+};
+use serde_json::{Value, json};
+
+use crate::keys::{self, PublicKey};
+use crate::time::{self, Time};
+
+struct DidVersion {
+    id: String,
+    time: Time,
+    document: Value,
+    deactivated: bool,
+}
+
+pub struct DidHistory {
+    /// The self-certifying identifier fixed by the first entry.
+    scid: String,
+    versions: Vec<DidVersion>,
+    /// Why later entries were not accepted, and the time the first of them claims.
+    pub problem: Option<(String, Time)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Listing {
+    Listed,
+    NotListed(String),
+    CannotTell(String),
+}
+
+impl DidHistory {
+    /// Reads and verifies a `did.jsonl`, keeping the entries that verify.
+    pub fn load(log: &[u8], witness_files: &[&[u8]]) -> Result<Self, String> {
+        let text = std::str::from_utf8(log).map_err(|_| "the DID history is not UTF-8")?;
+        let entries = DIDWebVHState::parse_log_entries(text)
+            .map_err(|e| format!("the DID history cannot be read: {e}"))?;
+        let witness_records = merge_witness_files(witness_files)?;
+
+        let mut problem: Option<String> = None;
+        // `didwebvh-rs` fails the whole log when an entry lacks approvals, so
+        // drop entries from the end until the rest is accepted.
+        for length in (1..=entries.len()).rev() {
+            let state = match validate(&entries[..length], &witness_records) {
+                Ok((state, truncated)) => {
+                    problem = truncated.or(problem);
+                    state
+                }
+                Err(reason) => {
+                    problem = Some(reason);
+                    continue;
+                }
+            };
+            let versions: Vec<DidVersion> = state
+                .log_entries()
+                .iter()
+                .map(|e| DidVersion {
+                    id: e.log_entry.get_version_id().to_string(),
+                    time: e.log_entry.get_version_time().into(),
+                    document: e.get_state().clone(),
+                    deactivated: e.validated_parameters.deactivated == Some(true),
+                })
+                .collect();
+            let scid = state
+                .log_entries()
+                .first()
+                .and_then(|e| e.validated_parameters.scid.as_deref())
+                .ok_or("the DID history has no SCID")?
+                .to_string();
+            let problem = problem.map(|reason| {
+                let at = entries
+                    .get(versions.len())
+                    .map(|e| e.log_entry.get_version_time().into())
+                    .unwrap_or(Time::MIN_UTC);
+                (reason, at)
+            });
+            return Ok(DidHistory {
+                scid,
+                versions,
+                problem,
+            });
+        }
+        Err(problem.unwrap_or_else(|| "the DID history is empty".into()))
+    }
+
+    /// Whether this is the history of `did`. The DID's SCID must be the one
+    /// this history was created with, so another history cannot claim the name
+    /// by writing it in its own DID document.
+    pub fn is_for(&self, did: &str) -> bool {
+        did.split(':').nth(2) == Some(self.scid.as_str())
+            && self.versions.iter().any(|v| v.document["id"] == did)
+    }
+
+    /// The history to use for `did`, out of all those given. Copies that agree
+    /// count as one, and the longest is used. Copies that disagree show a fork.
+    pub fn select<'a>(
+        histories: impl IntoIterator<Item = &'a DidHistory>,
+        did: &str,
+    ) -> Result<&'a DidHistory, String> {
+        let mut chosen: Option<&DidHistory> = None;
+        for history in histories.into_iter().filter(|h| h.is_for(did)) {
+            let Some(best) = chosen else {
+                chosen = Some(history);
+                continue;
+            };
+            if best
+                .versions
+                .iter()
+                .zip(&history.versions)
+                .any(|(a, b)| a.id != b.id)
+            {
+                return Err(format!(
+                    "two saved histories for {did} verify but disagree, so neither can be relied on"
+                ));
+            }
+            let longer = history.versions.len() > best.versions.len()
+                || (history.versions.len() == best.versions.len() && history.problem.is_some());
+            if longer {
+                chosen = Some(history);
+            }
+        }
+        chosen.ok_or_else(|| format!("no usable DID history for {did} was given"))
+    }
+
+    /// The time of the last entry that verified.
+    pub fn last_time(&self) -> Time {
+        self.versions.last().map_or(Time::MIN_UTC, |v| v.time)
+    }
+
+    /// Whether `did` listed `key` under `assertionMethod` in the DID document
+    /// as it stood at `at`.
+    pub fn lookup(&self, did: &str, at: Time, key: &PublicKey) -> Listing {
+        let when = time::format(at);
+        let Some(version) = self.versions.iter().rev().find(|v| v.time <= at) else {
+            return Listing::NotListed(format!("{did} did not exist yet on {when}"));
+        };
+        let listed = !version.deactivated
+            && version.document["id"] == did
+            && assertion_keys(&version.document).iter().any(|k| k == key);
+
+        if listed {
+            return match &self.problem {
+                Some((reason, failed_at)) if at >= *failed_at => Listing::CannotTell(format!(
+                    "the DID history has an entry that does not verify ({reason}), so what {did} listed on {when} is unknown"
+                )),
+                _ => Listing::Listed,
+            };
+        }
+        // Nothing can follow a deactivation, so this holds for any later date.
+        if version.deactivated {
+            return Listing::NotListed(format!("{did} was deactivated before {when}"));
+        }
+        // Listed once and then removed. That is on record, so it stands.
+        if self
+            .versions
+            .iter()
+            .any(|v| v.time <= at && assertion_keys(&v.document).contains(key))
+        {
+            return Listing::NotListed(format!(
+                "{did} had removed the signing key from assertionMethod by {when}"
+            ));
+        }
+        // The DID may have added the key in an entry this copy does not have.
+        if at > self.last_time() {
+            let ends = time::format(self.last_time());
+            let refused = self
+                .problem
+                .as_ref()
+                .map_or_else(String::new, |(reason, _)| {
+                    format!(". A later entry is there but does not count: {reason}")
+                });
+            return Listing::CannotTell(format!(
+                "the DID history given ends on {ends}, before {when}, and does not list the signing key. {did} may have added it later{refused}"
+            ));
+        }
+        Listing::NotListed(format!(
+            "{did} did not list the signing key under assertionMethod on {when}"
+        ))
+    }
+
+    /// Whether the newest DID document we hold still lists the key.
+    pub fn lists_now(&self, key: &PublicKey) -> bool {
+        self.versions
+            .last()
+            .is_some_and(|v| !v.deactivated && assertion_keys(&v.document).contains(key))
+    }
+}
+
+fn validate(
+    entries: &[LogEntryState],
+    witness_records: &[Value],
+) -> Result<(DIDWebVHState, Option<String>), String> {
+    let mut state = DIDWebVHState::default();
+    let mut fresh = entries.to_vec();
+    for entry in &mut fresh {
+        entry.validation_status = LogEntryValidationStatus::NotValidated;
+    }
+    *state.log_entries_mut() = fresh;
+
+    // Only proofs for entries of this log. A proof for another log must not
+    // hide this log's proof from the same witness.
+    let records: Vec<&Value> = witness_records
+        .iter()
+        .filter(|r| {
+            let id = r["versionId"].as_str().unwrap_or_default();
+            entries.iter().any(|e| e.log_entry.get_version_id() == id)
+        })
+        .collect();
+    if !records.is_empty() {
+        let proofs = serde_json::to_string(&records).map_err(|e| e.to_string())?;
+        state.set_witness_proofs(
+            DIDWebVHState::parse_witness_proofs(&proofs).map_err(|e| e.to_string())?,
+        );
+    }
+
+    let report = state.validate().map_err(|e| e.to_string())?;
+    let truncated = report.truncated.map(|t| match t {
+        TruncationReason::VerificationFailed {
+            at_version_id,
+            error,
+            ..
+        } => format!("entry {at_version_id} was rejected: {error}"),
+        other => format!("entry {} was rejected", other.at_version_id()),
+    });
+    Ok((state, truncated))
+}
+
+fn merge_witness_files(files: &[&[u8]]) -> Result<Vec<Value>, String> {
+    let mut merged: Vec<Value> = Vec::new();
+    for file in files {
+        let records: Vec<Value> = serde_json::from_slice(file)
+            .map_err(|e| format!("a DID witness file cannot be read: {e}"))?;
+        for record in records {
+            let proofs = record["proof"].as_array().cloned().unwrap_or_default();
+            match merged
+                .iter_mut()
+                .find(|m| m["versionId"] == record["versionId"])
+            {
+                Some(existing) => {
+                    if let Some(list) = existing["proof"].as_array_mut() {
+                        list.extend(proofs);
+                    }
+                }
+                None => {
+                    merged.push(json!({ "versionId": record["versionId"], "proof": proofs }));
+                }
+            }
+        }
+    }
+    Ok(merged)
+}
+
+/// Keys under `assertionMethod`, given as references or embedded objects.
+fn assertion_keys(document: &Value) -> Vec<PublicKey> {
+    let id = document["id"].as_str().unwrap_or_default();
+    let absolute = |reference: &str| match reference.strip_prefix('#') {
+        Some(fragment) => format!("{id}#{fragment}"),
+        None => reference.to_string(),
+    };
+    let methods: Vec<&Value> = document["verificationMethod"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .collect();
+    document["assertionMethod"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| match item {
+            Value::String(reference) => methods
+                .iter()
+                .find(|m| {
+                    m["id"]
+                        .as_str()
+                        .is_some_and(|i| absolute(i) == absolute(reference))
+                })
+                .copied(),
+            embedded => Some(embedded),
+        })
+        .filter_map(|method| method["publicKeyMultibase"].as_str())
+        .filter_map(|multikey| keys::key_from_multikey(multikey).ok())
+        .collect()
+}

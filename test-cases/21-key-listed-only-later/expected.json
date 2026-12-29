@@ -1,0 +1,22 @@
+{
+  "description": "The DID document as it stood on that date is what counts.",
+  "expected": {
+    "changes": "no",
+    "publisher": "no",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A key the DID listed only after the document entry's date",
+  "warnings": []
+}

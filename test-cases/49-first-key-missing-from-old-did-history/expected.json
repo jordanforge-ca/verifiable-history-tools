@@ -1,0 +1,24 @@
+{
+  "description": "The rule for the first entry cannot be checked with this copy.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "cant_tell",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The first key was listed in time, but the DID history was saved before that",
+  "warnings": [
+    "did-history-ends-before-entry"
+  ]
+}

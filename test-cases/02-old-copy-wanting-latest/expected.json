@@ -1,0 +1,23 @@
+{
+  "description": "Version 1.0 is a true copy, but the history records later versions.",
+  "expected": {
+    "changes": "yes",
+    "copyVersion": "1.0",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "no",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "An old copy, wanting the latest version",
+  "warnings": []
+}

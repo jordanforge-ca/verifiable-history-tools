@@ -1,0 +1,24 @@
+{
+  "description": "Entry 2 is missing, so the chain breaks there.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "cant_tell",
+    "version": "cant_tell",
+    "what": "cant_tell"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A history with one entry removed",
+  "warnings": [
+    "history-has-invalid-entries"
+  ]
+}

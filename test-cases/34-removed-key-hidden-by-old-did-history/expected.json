@@ -1,0 +1,26 @@
+{
+  "description": "No backdating is needed. Right answer: cannot be confirmed. The checker says yes, with warnings.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "openQuestion": "question 3",
+  "status": "open",
+  "title": "A removed key is used, and the DID history given stops before the removal",
+  "warnings": [
+    "signing-time-unconfirmed",
+    "did-history-ends-before-entry"
+  ]
+}

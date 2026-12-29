@@ -1,0 +1,23 @@
+{
+  "description": "Version 2.0 applied then, but these bytes did not exist in the history yet.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "date": "2025-06-20",
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A file added to a version after the date the reader asks about",
+  "warnings": []
+}

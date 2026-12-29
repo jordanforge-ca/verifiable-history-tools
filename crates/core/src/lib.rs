@@ -1,0 +1,20 @@
+//! Checks a copy of a document against its history (doc-vh on VH Log) and the
+//! history of the DID that is said to have published it (did:webvh).
+//!
+//! This library reads no files and opens no connections. Bytes go in, a
+//! [`report::Report`] comes out.
+//!
+//! **Experimental.** It follows drafts that may change.
+
+pub mod check;
+pub mod did_history;
+pub mod docvh;
+pub mod keys;
+pub mod policy;
+pub mod report;
+pub mod time;
+pub mod vhlog;
+
+pub use check::{CheckInput, Evidence, Want, check};
+pub use policy::Policies;
+pub use report::{Answer, Report};

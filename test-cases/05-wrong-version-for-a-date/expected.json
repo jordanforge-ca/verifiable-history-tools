@@ -1,0 +1,23 @@
+{
+  "description": "Version 1.0 did not apply on 2025-04-01. Version 1.1 did.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "no",
+    "what": "yes"
+  },
+  "inputs": {
+    "date": "2025-04-01",
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "An older version offered for a later date",
+  "warnings": []
+}

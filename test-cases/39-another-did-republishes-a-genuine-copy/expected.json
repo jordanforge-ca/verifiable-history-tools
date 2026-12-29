@@ -1,0 +1,25 @@
+{
+  "description": "That DID did publish it. It does not mean it wrote it, or was first.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "publisherDid": "did:webvh:QmfKcwRpwZzb87cbTtLCuNyQw2xyNEvUZ9zk3TpWSf4ZA3:other.example",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "Another DID records the publisher's file in its own history",
+  "warnings": [
+    "copy-names-another-history"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "description": "Claimed times are compared to the second, not only the day.",
+  "expected": {
+    "changes": "no",
+    "publisher": "no",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The DID adds the first key one second after the first entry",
+  "warnings": []
+}

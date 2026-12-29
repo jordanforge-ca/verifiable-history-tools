@@ -1,0 +1,647 @@
+//! Answers the five questions.
+
+use serde_json::Value;
+
+use crate::did_history::{DidHistory, Listing};
+use crate::docvh::{self, DocVh, Register};
+use crate::keys;
+use crate::policy::{Policies, Signing, did_history_ends_warning, first_key_listed_before_history};
+use crate::report::{Answer, Change, CopyInfo, Finding, Questions, Report, Warning};
+use crate::time::{self, Time};
+use crate::vhlog::{self, Entry, Log};
+
+/// Which version the reader is asking about.
+#[derive(Debug, Clone, Default)]
+pub enum Want {
+    #[default]
+    Latest,
+    Version(String),
+    AppliedOn(Time),
+}
+
+/// Extra material beyond the four kinds of file. New kinds can be added here
+/// without changing how the checker is called.
+#[non_exhaustive]
+pub enum Evidence<'a> {
+    /// Another saved copy of the document history.
+    OtherHistory(&'a [u8]),
+}
+
+pub struct CheckInput<'a> {
+    pub document: &'a [u8],
+    pub media_type: &'a str,
+    pub history: &'a [u8],
+    pub history_witness: Option<&'a [u8]>,
+    pub did_histories: Vec<&'a [u8]>,
+    pub did_witnesses: Vec<&'a [u8]>,
+    pub want: Want,
+    /// The `doc-vh:<SCID>` the reader expects the history to be.
+    pub log_id: Option<&'a str>,
+    pub now: Time,
+    pub evidence: Vec<Evidence<'a>>,
+}
+
+struct EntryLink {
+    did: Option<String>,
+    listing: Listing,
+}
+
+pub fn check(input: &CheckInput<'_>, policies: &Policies) -> Report {
+    let mut warnings = Vec::new();
+
+    let mut log = match read_history(input, &mut warnings) {
+        Ok(log) => log,
+        Err(reason) => return unusable_history(reason, warnings),
+    };
+    if let Err(reason) = apply_evidence(input, &mut log, &mut warnings) {
+        return unusable_history(reason, warnings);
+    }
+    note_log_state(&log, &mut warnings);
+
+    let did_histories: Vec<Result<DidHistory, String>> = input
+        .did_histories
+        .iter()
+        .map(|bytes| DidHistory::load(bytes, &input.did_witnesses))
+        .collect();
+    for history in &did_histories {
+        match history {
+            Ok(DidHistory {
+                problem: Some((reason, _)),
+                ..
+            }) => warnings.push(Warning::new(
+                "did-history-has-invalid-entries",
+                format!("Part of a DID history does not count: {reason}"),
+            )),
+            Err(reason) => warnings.push(Warning::new("did-history-unusable", reason.clone())),
+            Ok(_) => {}
+        }
+    }
+
+    let links: Vec<EntryLink> = log
+        .entries
+        .iter()
+        .map(|entry| link_entry(entry, &did_histories, policies))
+        .collect();
+
+    let hash = keys::multihash(input.document);
+    let recorded = log.entries.iter().position(|e| {
+        e.state
+            .as_ref()
+            .is_some_and(|s| docvh::file_hashes(s).contains(&hash.as_str()))
+    });
+    let register = Register::build(&log.entries);
+
+    let copy = recorded.map(|index| {
+        let entry = &log.entries[index];
+        let record = entry.state.as_ref().expect("found by its files");
+        let version = record["version"].as_str().unwrap_or_default().to_string();
+        if let Some(listed) = docvh::media_type(record, &hash)
+            && listed != input.media_type
+        {
+            warnings.push(Warning::new(
+                "media-type-differs",
+                format!(
+                    "The history lists these bytes as {listed}, not {}.",
+                    input.media_type
+                ),
+            ));
+        }
+        CopyInfo {
+            status: register
+                .get(&version)
+                .map_or_else(String::new, |v| v.status.clone()),
+            version,
+            log_entry: entry.number,
+            recorded_at: time::format(entry.version_time),
+        }
+    });
+
+    let what = identify(input, &log, copy.as_ref(), &mut warnings);
+    let version = which_version(input, &log, copy.as_ref(), &register);
+    let (publisher, publisher_did) = publisher(
+        input,
+        &links,
+        recorded.map(|i| (i, &log.entries[i])),
+        &did_histories,
+        policies,
+        &mut warnings,
+    );
+    if let Some(ends) = did_history_too_short(&log, &links, &did_histories)
+        && !warnings
+            .iter()
+            .any(|w| w.code == "did-history-ends-before-entry")
+    {
+        warnings.push(did_history_ends_warning(ends));
+    }
+    let changes: Vec<Change> = log
+        .entries
+        .iter()
+        .zip(&links)
+        .enumerate()
+        .map(|(index, (entry, link))| describe(entry, link, &log.entries[..index]))
+        .collect();
+    let changes_finding = all_changes(&log, &links);
+    let saved_files = saved_files(&log, &links, &did_histories);
+
+    let relies_on_dates = changes_finding.answer == Answer::Yes
+        || (matches!(input.want, Want::AppliedOn(_)) && version.answer == Answer::Yes);
+    if relies_on_dates
+        && !warnings
+            .iter()
+            .any(|w| w.code == "signing-time-unconfirmed")
+    {
+        warnings.push(signing_time_warning());
+    }
+
+    Report {
+        experimental: true,
+        questions: Questions {
+            what,
+            version,
+            publisher,
+            changes: changes_finding,
+            saved_files,
+        },
+        copy,
+        publisher_did,
+        log_id: Some(format!("{}{}", docvh::PREFIX, log.scid)),
+        changes,
+        warnings,
+    }
+}
+
+fn signing_time_warning() -> Warning {
+    Warning::new(
+        "signing-time-unconfirmed",
+        "Cannot confirm when any entry was signed. All dates are the signers' own claims.",
+    )
+}
+
+fn unusable_history(reason: String, warnings: Vec<Warning>) -> Report {
+    let finding = || Finding::cant_tell(reason.clone());
+    Report {
+        experimental: true,
+        questions: Questions {
+            what: finding(),
+            version: finding(),
+            publisher: finding(),
+            changes: finding(),
+            saved_files: finding(),
+        },
+        copy: None,
+        publisher_did: None,
+        log_id: None,
+        changes: Vec::new(),
+        warnings,
+    }
+}
+
+fn read_history(input: &CheckInput<'_>, warnings: &mut Vec<Warning>) -> Result<Log, String> {
+    let log = vhlog::verify(input.history, input.history_witness, &DocVh, input.now)
+        .map_err(|f| format!("the document history does not verify: {f}"))?;
+    if let Some(wanted) = input.log_id
+        && wanted != format!("{}{}", docvh::PREFIX, log.scid)
+    {
+        return Err(format!(
+            "this history is not {wanted}. It is {}{}",
+            docvh::PREFIX,
+            log.scid
+        ));
+    }
+    let named = docvh::identifiers_in(input.document);
+    if !named.is_empty() && !named.contains(&log.scid) {
+        warnings.push(Warning::new(
+            "copy-names-another-history",
+            "The copy names a different history from the one given.",
+        ));
+    }
+    Ok(log)
+}
+
+/// Compares other copies of the history, as in VH Log "Comparing Copies".
+fn apply_evidence(
+    input: &CheckInput<'_>,
+    log: &mut Log,
+    warnings: &mut Vec<Warning>,
+) -> Result<(), String> {
+    for evidence in &input.evidence {
+        let Evidence::OtherHistory(bytes) = evidence;
+        let other = match vhlog::verify(bytes, input.history_witness, &DocVh, input.now) {
+            Ok(other) if other.scid == log.scid => other,
+            Ok(_) => {
+                warnings.push(Warning::new(
+                    "other-copy-ignored",
+                    "Another copy given is a different history.",
+                ));
+                continue;
+            }
+            Err(failure) => {
+                warnings.push(Warning::new(
+                    "other-copy-ignored",
+                    format!("Another copy given does not verify: {failure}"),
+                ));
+                continue;
+            }
+        };
+        if let Some((a, b)) = log
+            .entries
+            .iter()
+            .zip(&other.entries)
+            .find(|(a, b)| a.version_id != b.version_id)
+        {
+            warnings.push(Warning::new(
+                "history-forked",
+                format!(
+                    "Two copies of the history disagree from entry {}: {} and {}.",
+                    a.number, a.version_id, b.version_id
+                ),
+            ));
+            return Err(
+                "the history was forked. Two copies verify but differ, so neither can be relied on"
+                    .into(),
+            );
+        }
+        if other.entries.len() > log.entries.len() {
+            warnings.push(Warning::new(
+                "newer-history-found",
+                "Another copy of the history has more entries, so it was used.",
+            ));
+            *log = other;
+        }
+    }
+    Ok(())
+}
+
+fn note_log_state(log: &Log, warnings: &mut Vec<Warning>) {
+    if let Some(failure) = &log.failure {
+        warnings.push(Warning::new(
+            "history-has-invalid-entries",
+            format!(
+                "The history is broken from {failure}. Only the {} entries before it count.",
+                log.entries.len()
+            ),
+        ));
+    }
+    if log.heartbeat_missed {
+        warnings.push(Warning::new(
+            "heartbeat-missed",
+            "The history promised regular entries and stopped, so it counts as closed.",
+        ));
+    } else if log.deactivated {
+        warnings.push(Warning::new(
+            "history-closed",
+            "The publisher closed this history.",
+        ));
+    }
+}
+
+fn link_entry(
+    entry: &Entry,
+    histories: &[Result<DidHistory, String>],
+    policies: &Policies,
+) -> EntryLink {
+    let did = policies.naming.publisher(&entry.active_state);
+    let listing = match &did {
+        None => Listing::CannotTell("the version record names no DID".into()),
+        Some(did) => lookup_all(did, entry, histories),
+    };
+    EntryLink { did, listing }
+}
+
+/// When an entry cannot be checked because the DID history given stops before
+/// it, the time that DID history ends.
+fn did_history_too_short(
+    log: &Log,
+    links: &[EntryLink],
+    histories: &[Result<DidHistory, String>],
+) -> Option<Time> {
+    log.entries.iter().zip(links).find_map(|(entry, link)| {
+        if !matches!(link.listing, Listing::CannotTell(_)) {
+            return None;
+        }
+        let ends = select(histories, link.did.as_ref()?).ok()?.last_time();
+        (entry.version_time > ends).then_some(ends)
+    })
+}
+
+fn select<'a>(
+    histories: &'a [Result<DidHistory, String>],
+    did: &str,
+) -> Result<&'a DidHistory, String> {
+    DidHistory::select(histories.iter().filter_map(|h| h.as_ref().ok()), did)
+}
+
+/// Every key that signed the entry must be listed.
+fn lookup_all(did: &str, entry: &Entry, histories: &[Result<DidHistory, String>]) -> Listing {
+    let history = match select(histories, did) {
+        Ok(history) => history,
+        Err(why) => return Listing::CannotTell(why),
+    };
+    entry
+        .signers
+        .iter()
+        .map(|key| history.lookup(did, entry.version_time, key))
+        .find(|listing| *listing != Listing::Listed)
+        .unwrap_or(Listing::Listed)
+}
+
+fn identify(
+    input: &CheckInput<'_>,
+    log: &Log,
+    copy: Option<&CopyInfo>,
+    warnings: &mut Vec<Warning>,
+) -> Finding {
+    if let Some(copy) = copy {
+        return Finding::yes(format!(
+            "the bytes match the file recorded for version {} in history entry {}",
+            copy.version, copy.log_entry
+        ));
+    }
+    if input.media_type.starts_with("text/") && input.document.windows(2).any(|w| w == b"\r\n") {
+        let unix = replace_crlf(input.document);
+        let hash = keys::multihash(&unix);
+        if log.entries.iter().any(|e| {
+            e.state
+                .as_ref()
+                .is_some_and(|s| docvh::file_hashes(s).contains(&hash.as_str()))
+        }) {
+            warnings.push(Warning::new(
+                "line-endings",
+                "With Windows line endings (CRLF) changed to LF, this file would match a recorded version.",
+            ));
+        }
+    }
+    if let Some(failure) = &log.failure {
+        return Finding::cant_tell(format!(
+            "no match in the entries that verify, and the history is broken from {failure}"
+        ));
+    }
+    if log.unread > 0 {
+        return Finding::cant_tell(
+            "no match in the entries that count, and later entries in the file do not count",
+        );
+    }
+    Finding::no(
+        "no file in this history has exactly these bytes. Any difference counts, including line endings. This alone does not show tampering, and the copy could be newer than this saved history",
+    )
+}
+
+fn replace_crlf(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    for (i, b) in bytes.iter().enumerate() {
+        if !(*b == b'\r' && bytes.get(i + 1) == Some(&b'\n')) {
+            out.push(*b);
+        }
+    }
+    out
+}
+
+fn which_version(
+    input: &CheckInput<'_>,
+    log: &Log,
+    copy: Option<&CopyInfo>,
+    register: &Register,
+) -> Finding {
+    let Some(copy) = copy else {
+        return Finding::cant_tell("the copy is not a recorded version");
+    };
+    let mine = &copy.version;
+    match &input.want {
+        Want::Version(wanted) if wanted == mine => {
+            Finding::yes(format!("this is version {mine}, as asked"))
+        }
+        Want::Version(wanted) => {
+            Finding::no(format!("this is version {mine}, not version {wanted}"))
+        }
+        Want::Latest => match register.latest() {
+            Some(latest) if latest.version != *mine => Finding::no(format!(
+                "this is version {mine}. The history records a later version, {}",
+                latest.version
+            )),
+            _ => Finding::cant_tell(format!(
+                "this is version {mine}, and the saved history shows nothing later. Saved files cannot show that there is nothing newer"
+            )),
+        },
+        Want::AppliedOn(date) => {
+            let day = time::format(*date);
+            let then = Register::build(log.entries.iter().filter(|e| e.version_time <= *date));
+            let complete = log.entries.last().is_some_and(|e| e.version_time > *date);
+            match then.latest() {
+                Some(applied) if applied.version == *mine && copy.recorded_at > day => {
+                    Finding::cant_tell(format!(
+                        "version {mine} was the latest on {day}, but these exact bytes were recorded later, on {}",
+                        copy.recorded_at
+                    ))
+                }
+                Some(applied) if applied.version == *mine && complete => Finding::yes(format!(
+                    "version {mine} was the latest version on {day}, by the history's own dates"
+                )),
+                Some(applied) if applied.version == *mine => Finding::cant_tell(format!(
+                    "the saved history ends before or on {day}. It shows version {mine}, but a newer entry could exist"
+                )),
+                Some(applied) => Finding::no(format!(
+                    "this is version {mine}. On {day} the latest version was {} or newer",
+                    applied.version
+                )),
+                None if complete => Finding::no(format!("no version had been published by {day}")),
+                None => Finding::cant_tell(format!("nothing is known about {day}")),
+            }
+        }
+    }
+}
+
+fn publisher(
+    input: &CheckInput<'_>,
+    links: &[EntryLink],
+    recorded: Option<(usize, &Entry)>,
+    histories: &[Result<DidHistory, String>],
+    policies: &Policies,
+    warnings: &mut Vec<Warning>,
+) -> (Finding, Option<String>) {
+    let Some((index, entry)) = recorded else {
+        return (
+            Finding::cant_tell("the copy is not a recorded version, so it has no known publisher"),
+            None,
+        );
+    };
+    let first_entry = first_key_listed_before_history(&links[0].listing);
+    if let Some((Answer::No, why)) = &first_entry {
+        return (Finding::no(why.clone()), None);
+    }
+    let link = &links[index];
+    let Some(did) = &link.did else {
+        return (Finding::cant_tell("the version record names no DID"), None);
+    };
+    match &link.listing {
+        Listing::NotListed(why) => {
+            return (
+                Finding::no(format!("the record names {did}, but {why}")),
+                None,
+            );
+        }
+        Listing::CannotTell(why) => {
+            return (
+                Finding::cant_tell(format!("the record names {did}, but {why}")),
+                None,
+            );
+        }
+        Listing::Listed => {}
+    }
+
+    if let Some((answer, why)) = first_entry {
+        return (Finding::new(answer, why), None);
+    }
+    if links[0].did.as_ref() != Some(did) {
+        warnings.push(Warning::new(
+            "publisher-changed",
+            "The history was started under a different DID. Nothing here shows the two are connected.",
+        ));
+    }
+
+    // Open question 3.
+    let history = match select(histories, did) {
+        Ok(history) => history,
+        Err(why) => return (Finding::cant_tell(why), None),
+    };
+    let signing = Signing {
+        claimed_time: entry.version_time,
+        key_listed_now: entry.signers.iter().all(|k| history.lists_now(k)),
+        did_history_ends: history.last_time(),
+        evidence: &input.evidence,
+    };
+    let assessment = policies.backdating.assess(&signing);
+    warnings.extend(assessment.warnings);
+    match assessment.downgrade {
+        Some((answer, why)) => (Finding::new(answer, why), None),
+        None => (
+            Finding::yes(format!(
+                "{did} is named in the record, and it listed the signing key on the date of the entry. When it was signed cannot be confirmed"
+            )),
+            Some(did.clone()),
+        ),
+    }
+}
+
+fn describe(entry: &Entry, link: &EntryLink, earlier: &[Entry]) -> Change {
+    let mut what = Vec::new();
+    if let Some(record) = &entry.state {
+        let version = record["version"].as_str().unwrap_or_default();
+        let status = record["status"].as_str().unwrap_or_default();
+        let before = earlier
+            .iter()
+            .rev()
+            .filter_map(|e| e.state.as_ref())
+            .find(|r| r["version"].as_str() == Some(version));
+        match before {
+            None => what.push(format!("version {version} added with status {status}")),
+            Some(before) => {
+                if before["status"].as_str() != Some(status) {
+                    what.push(format!("version {version} is now {status}"));
+                }
+            }
+        }
+        let old: Vec<&str> = before.map(docvh::file_hashes).unwrap_or_default();
+        let added = docvh::file_hashes(record)
+            .into_iter()
+            .filter(|h| !old.contains(h))
+            .count();
+        if added > 0 {
+            what.push(format!("{added} file(s) recorded"));
+        }
+    }
+    let parameters = &entry.parameters;
+    if entry.number > 1 && parameters.get("nextKeyHashes").is_some() {
+        what.push("next signing key changed".into());
+    }
+    if parameters.get("witness").is_some() {
+        what.push("witnesses changed".into());
+    }
+    if parameters.get("deactivated") == Some(&Value::Bool(true)) {
+        what.push("history closed".into());
+    }
+    if what.is_empty() {
+        what.push("no change to the versions".into());
+    }
+    Change {
+        log_entry: entry.number,
+        time: time::format(entry.version_time),
+        what: what.join("; "),
+        did: link.did.clone(),
+        did_listed_key: match link.listing {
+            Listing::Listed => Answer::Yes,
+            Listing::NotListed(_) => Answer::No,
+            Listing::CannotTell(_) => Answer::CantTell,
+        },
+        signing_keys: entry.signers.iter().map(|k| k.multikey.clone()).collect(),
+    }
+}
+
+fn all_changes(log: &Log, links: &[EntryLink]) -> Finding {
+    let entry_with = |wanted: fn(&Listing) -> bool| {
+        links
+            .iter()
+            .position(|l| wanted(&l.listing))
+            .map(|i| (i + 1, &links[i].listing))
+    };
+    if let Some((number, Listing::NotListed(why))) =
+        entry_with(|l| matches!(l, Listing::NotListed(_)))
+    {
+        return Finding::no(format!(
+            "entry {number} is not shown to be from its DID: {why}"
+        ));
+    }
+    if let Some(failure) = &log.failure {
+        return Finding::cant_tell(format!(
+            "the history is broken from {failure}, so changes from there on are unknown"
+        ));
+    }
+    if log.unread > 0 {
+        return Finding::cant_tell(
+            "the file holds entries made after a missed heartbeat. They do not count",
+        );
+    }
+    if let Some((number, Listing::CannotTell(why))) =
+        entry_with(|l| matches!(l, Listing::CannotTell(_)))
+    {
+        return Finding::cant_tell(format!("entry {number}: {why}"));
+    }
+    Finding::yes(format!(
+        "all {} entries in the saved history verify, and each signing key was listed by the DID named. When they were signed cannot be confirmed",
+        links.len()
+    ))
+}
+
+fn saved_files(
+    log: &Log,
+    links: &[EntryLink],
+    histories: &[Result<DidHistory, String>],
+) -> Finding {
+    if let Some(why) = links
+        .iter()
+        .filter_map(|l| l.did.as_ref())
+        .find_map(|did| select(histories, did).err())
+    {
+        return Finding::no(why);
+    }
+    if links.iter().any(|l| l.did.is_none()) {
+        return Finding::no("an entry names no DID, so there is nothing to check it against");
+    }
+    if let Some(failure) = &log.failure {
+        return Finding::cant_tell(format!("the document history is broken from {failure}"));
+    }
+    if histories
+        .iter()
+        .any(|h| h.as_ref().map_or(true, |h| h.problem.is_some()))
+    {
+        return Finding::cant_tell("part of a DID history does not verify");
+    }
+    if let Some(ends) = did_history_too_short(log, links, histories) {
+        return Finding::cant_tell(format!(
+            "the saved DID history ends on {}, too early to check every entry",
+            time::format(ends)
+        ));
+    }
+    Finding::yes(
+        "every check used only the saved files. No website or current key was needed. This does not cover whether anything newer exists",
+    )
+}

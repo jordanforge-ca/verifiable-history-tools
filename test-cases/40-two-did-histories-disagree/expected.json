@@ -1,0 +1,23 @@
+{
+  "description": "The DID history was forked, so neither copy can be relied on.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "no",
+    "version": "no",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl",
+      "did-fork.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "Two saved DID histories both verify but differ",
+  "warnings": []
+}

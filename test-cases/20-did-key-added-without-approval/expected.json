@@ -1,0 +1,27 @@
+{
+  "description": "The DID entry adding the key has no approval, so the key does not count. The approval may only be missing from the saved files, so this is not a no.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "cant_tell",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "didWitnesses": [
+      "did-witness.json"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A key added to the DID without the required approval",
+  "warnings": [
+    "did-history-has-invalid-entries"
+  ]
+}

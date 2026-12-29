@@ -1,0 +1,16 @@
+{
+  "title": "The VH Log draft's own signed example log",
+  "description": "Checked as VH Log only. Its state is not a document record. Copied from the VH Log specification (see test-cases/README.md).",
+  "kind": "vhlog",
+  "status": "must-pass",
+  "inputs": {
+    "history": "log.jsonl",
+    "now": "2027-01-01T00:00:00Z"
+  },
+  "expected": {
+    "valid": true,
+    "entries": 3,
+    "lastVersionId": "3-QmNrakes74ktCTBpdTgmWfXAVdc2nkNSodgTCxYx12kdqm"
+  },
+  "warnings": []
+}
