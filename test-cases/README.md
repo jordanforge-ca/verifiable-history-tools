@@ -14,7 +14,7 @@ an editor change line endings.
 | `document.md` | The copy being checked. |
 | `doc.jsonl` | The document history: a VH Log with the `doc-vh` extension. |
 | `doc-witness.json` | Approvals for that history, if used. |
-| `did.jsonl` | A `did:webvh` history. |
+| `did.jsonl` | A `did:webvh` or `did:vh` history. |
 | `did-witness.json` | Approvals for the DID history, if used. |
 
 Other files are named by `expected.json`.
@@ -96,6 +96,7 @@ Codes that must be among the warnings. Extra warnings are allowed.
 | `history-has-invalid-entries` | The history is broken part way. |
 | `did-history-has-invalid-entries` | Part of a DID history does not count. |
 | `did-history-unusable` | A DID history could not be used at all. |
+| `did-heartbeat-missed` | The DID promised regular entries, and the DID history given has stopped. |
 | `history-forked` | Two copies verify but differ. |
 | `line-endings` | Changing CRLF to LF would give a match. |
 | `publisher-changed` | A later record names a different DID from the first. It does not count. |
