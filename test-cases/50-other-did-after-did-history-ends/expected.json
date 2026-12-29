@@ -1,0 +1,24 @@
+{
+  "description": "From the saved files this looks the same as case 48. It is never a yes. A newer DID history would settle it.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "cant_tell",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "Another party names the real DID and dates its entry after the DID history ends",
+  "warnings": [
+    "did-history-ends-before-entry"
+  ]
+}

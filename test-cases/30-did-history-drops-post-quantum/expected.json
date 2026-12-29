@@ -1,8 +1,8 @@
 {
-  "description": "The Ed25519-only DID entry is refused, so the key it added does not count.",
+  "description": "The Ed25519-only DID entry is refused, so the key it added does not count. A proper entry may be missing from the saved files, so this is not a no.",
   "expected": {
-    "changes": "no",
-    "publisher": "no",
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
     "savedFiles": "cant_tell",
     "version": "cant_tell",
     "what": "yes"

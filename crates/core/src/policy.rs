@@ -1,8 +1,8 @@
 //! The rules no specification gives. See `OPEN-QUESTIONS.md`.
 //!
-//! Two questions are still open, and their rules are **provisional** and
-//! replaceable: [`PublisherNaming`] and [`BackdatingRule`]. One is decided:
-//! [`first_key_listed_before_history`].
+//! Three questions are still open, and their rules are **provisional** and
+//! replaceable: [`PublisherNaming`], [`first_key_listed_before_history`] and
+//! [`BackdatingRule`].
 
 use serde_json::Value;
 
@@ -28,7 +28,9 @@ impl PublisherNaming for PublisherProperty {
     }
 }
 
-/// **Decided** (this was open question 2). The DID must exist first and must
+/// Open question 2: who signs the first entry?
+///
+/// Provisional: the DID must exist first and must
 /// already list, under `assertionMethod`, the key that signs the history's first
 /// entry. No later entry can take over a history started with an unlisted key.
 ///
@@ -87,15 +89,20 @@ fn warnings(signing: &Signing<'_>) -> Vec<Warning> {
         ));
     }
     if signing.claimed_time > signing.did_history_ends {
-        out.push(Warning::new(
-            "did-history-ends-before-entry",
-            format!(
-                "The DID history given ends on {}, before this entry. A key change after that date would not be seen.",
-                time::format(signing.did_history_ends)
-            ),
-        ));
+        out.push(did_history_ends_warning(signing.did_history_ends));
     }
     out
+}
+
+/// The saved DID history stops before an entry that depends on it.
+pub(crate) fn did_history_ends_warning(ends: Time) -> Warning {
+    Warning::new(
+        "did-history-ends-before-entry",
+        format!(
+            "The DID history given ends on {}, before an entry it is used to check. A key added or removed after that date would not be seen.",
+            time::format(ends)
+        ),
+    )
 }
 
 /// Provisional default: answer from the signatures, and warn.

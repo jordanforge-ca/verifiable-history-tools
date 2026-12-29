@@ -89,7 +89,7 @@ Codes that must be among the warnings. Extra warnings are allowed.
 |---|---|
 | `signing-time-unconfirmed` | Dates are the signer's own claims. |
 | `signing-key-since-removed` | The DID no longer lists the key. |
-| `did-history-ends-before-entry` | A later key change would not be seen. |
+| `did-history-ends-before-entry` | The DID history given is too short. A key added or removed later would not be seen. |
 | `history-has-invalid-entries` | The history is broken part way. |
 | `did-history-has-invalid-entries` | Part of a DID history does not count. |
 | `did-history-unusable` | A DID history could not be used at all. |

@@ -267,6 +267,7 @@ async fn main() -> std::io::Result<()> {
     cases.extend(backdating().await);
     cases.extend(hostile_did_histories().await);
     cases.extend(first_key_rule().await);
+    cases.extend(short_did_histories().await);
     for case in &cases {
         case.write(&root)?;
     }
@@ -669,11 +670,11 @@ async fn did_rules() -> Vec<Case> {
         Case::new(
             "20-did-key-added-without-approval",
             "A key added to the DID without the required approval",
-            "The DID entry adding the key has no approval, so the key does not count.",
+            "The DID entry adding the key has no approval, so the key does not count. The approval may only be missing from the saved files, so this is not a no.",
             &v11,
             log.jsonl(),
             did.jsonl(),
-            "y?nn?",
+            "y????",
         )
         .file("did-witness.json", approvals)
         .input("didWitnesses", json!(["did-witness.json"]))
@@ -973,11 +974,11 @@ async fn algorithms() -> Vec<Case> {
         Case::new(
             "30-did-history-drops-post-quantum",
             "A DID history that drops the post-quantum signature",
-            "The Ed25519-only DID entry is refused, so the key it added does not count.",
+            "The Ed25519-only DID entry is refused, so the key it added does not count. A proper entry may be missing from the saved files, so this is not a no.",
             &v10,
             log.jsonl(),
             dropped_history,
-            "y?nn?",
+            "y????",
         )
         .warns(&["did-history-has-invalid-entries"]),
     );
@@ -1229,7 +1230,7 @@ async fn hostile_did_histories() -> Vec<Case> {
     ]
 }
 
-/// The decided rule: the DID exists first and already lists the first key.
+/// The provisional rule: the DID exists first and already lists the first key.
 async fn first_key_rule() -> Vec<Case> {
     let k0 = Key::ml_dsa("document key 0");
     let k1 = Key::ml_dsa("document key 1");
@@ -1308,7 +1309,7 @@ async fn first_key_rule() -> Vec<Case> {
     // A second DID, which does list its key, tries to take the history over.
     let other_key = Key::ml_dsa("other party document key");
     let other_controller = Key::ml_dsa("other party DID update key");
-    let publisher = Did::create(
+    let mut publisher = Did::create(
         "2025-01-05T09:00:00Z",
         Version::V1_1,
         PUBLISHER,
@@ -1318,6 +1319,15 @@ async fn first_key_rule() -> Vec<Case> {
         None,
     )
     .await;
+    // A later DID entry, so this history shows the first key was not listed.
+    publisher
+        .update(
+            "2025-03-01T09:00:00Z",
+            &controller,
+            &[&k1, &Key::ml_dsa("document key 2")],
+            None,
+        )
+        .await;
     let other = Did::create(
         "2025-01-02T09:00:00Z",
         Version::V1_1,
@@ -1374,4 +1384,92 @@ async fn first_key_rule() -> Vec<Case> {
         "y?nnn",
     ));
     cases
+}
+
+/// The DID history given stops before an entry that depends on it, and never
+/// lists the key. It may only be out of date, so the answer is not a no.
+async fn short_did_histories() -> Vec<Case> {
+    const WARNS: [&str; 1] = ["did-history-ends-before-entry"];
+    let first_entry = |did: &Did| jsonl(&[did.jsonl().lines().next().expect("an entry").into()]);
+
+    let s = story(Setup::default()).await;
+    let other_key = Key::ml_dsa("other party document key");
+    let stranger_file = "# Widget Safety Notice\n\nVersion 3.0\n\nThe widget is safe in water.\n";
+    let stranger_log = Log::start(
+        "2025-07-01T09:00:00Z",
+        record(&s.did.id, "3.0", "final", stranger_file),
+        &[&Key::ml_dsa("other party next key")],
+        json!({}),
+        &other_key,
+    )
+    .await;
+
+    // The first key is added before the document history starts.
+    let controller = Key::ml_dsa("DID update key");
+    let mut did = Did::create(
+        "2025-01-05T09:00:00Z",
+        Version::V1_1,
+        PUBLISHER,
+        &controller,
+        &[&s.k[1]],
+        Style::Reference,
+        None,
+    )
+    .await;
+    did.update(
+        "2025-01-08T09:00:00Z",
+        &controller,
+        &[&s.k[0], &s.k[1]],
+        None,
+    )
+    .await;
+    let mut log = Log::start(
+        "2025-01-10T09:00:00Z",
+        draft(&did.id),
+        &[&s.k[1]],
+        json!({}),
+        &s.k[0],
+    )
+    .await;
+    let v10 = text(&log.scid, "1.0", "Check the widget before use.");
+    log.append(
+        "2025-01-15T09:00:00Z",
+        record(&did.id, "1.0", "final", &v10),
+        json!({}),
+        &s.k[1],
+    )
+    .await;
+
+    vec![
+        Case::new(
+            "48-newer-key-missing-from-old-did-history",
+            "A genuine version signed with a newer key, and a DID history saved before that key was added",
+            "The saved DID history is only out of date. A no would be wrong.",
+            &s.v20,
+            s.log.jsonl(),
+            first_entry(&s.did),
+            "y????",
+        )
+        .warns(&WARNS),
+        Case::new(
+            "49-first-key-missing-from-old-did-history",
+            "The first key was listed in time, but the DID history was saved before that",
+            "The rule for the first entry cannot be checked with this copy.",
+            &v10,
+            log.jsonl(),
+            first_entry(&did),
+            "y????",
+        )
+        .warns(&WARNS),
+        Case::new(
+            "50-other-did-after-did-history-ends",
+            "Another party names the real DID and dates its entry after the DID history ends",
+            "From the saved files this looks the same as case 48. It is never a yes. A newer DID history would settle it.",
+            stranger_file,
+            stranger_log.jsonl(),
+            s.did.jsonl(),
+            "y????",
+        )
+        .warns(&WARNS),
+    ]
 }

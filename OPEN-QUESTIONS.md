@@ -1,21 +1,38 @@
-# Open and decided questions
+# Open questions
 
-Three things no specification settles. One is now decided. Two are still open.
+Three things no specification settles. **None of them is decided.** Each has a
+provisional rule, so the checker can run and the tests can show what follows.
 
 | Question | Status |
 |---|---|
 | 1. How does a document name its DID? | Open. Provisional choice. |
-| 2. Who signs the first entry? | **Decided.** |
+| 2. Who signs the first entry? | Open. Provisional rule. |
 | 3. A stolen old key that backdates | Open. Provisional behaviour. |
 
 Each has one named rule in
 [`crates/core/src/policy.rs`](crates/core/src/policy.rs).
 
-# Decided
+## Question 1. How does a document name its DID?
+
+**Provisional choice:** each version record has an extra `publisher` property.
+`doc-vh` allows extra properties. No new VH Log parameter is added.
+
+**What the tests show:**
+
+- It works (cases 01 to 05).
+- A valid `doc-vh` history need not have it. Then the answer is "can't tell"
+  (case 24).
+- A later record may name a second DID. The checker accepts it if that DID
+  listed the key, and warns that the publisher changed (case 18).
+- Anyone can write any DID in their own history. The DID must also have listed
+  the key, or the answer is "no" (case 16).
+
+**Still open:** other tools will not know this property. A standard way to name
+the DID is needed.
 
 ## Question 2. Who signs the first entry?
 
-**The rule:**
+**Provisional rule:**
 
 - The DID must exist first.
 - It must already list, under `assertionMethod`, the key that signs the
@@ -39,7 +56,8 @@ question 3.
 - VH Log never lets the first key sign again. So a publisher's DID must list at
   least two keys before the history starts: the first, and the next.
 - If the DID history needed to check the first key is missing, the answer is
-  "can't tell".
+  "can't tell". The same goes for a DID history that ends before the first entry
+  and never lists the key (case 49).
 
 | Case | Situation | Publisher answer |
 |---|---|---|
@@ -50,27 +68,8 @@ question 3.
 | 45 | The DID is created after the first entry | no |
 | 46, 47 | A second DID tries to take over | no |
 
-# Still open
-
-**Nothing in this part is decided.**
-
-## Question 1. How does a document name its DID?
-
-**Provisional choice:** each version record has an extra `publisher` property.
-`doc-vh` allows extra properties. No new VH Log parameter is added.
-
-**What the tests show:**
-
-- It works (cases 01 to 05).
-- A valid `doc-vh` history need not have it. Then the answer is "can't tell"
-  (case 24).
-- A later record may name a second DID. The checker accepts it if that DID
-  listed the key, and warns that the publisher changed (case 18).
-- Anyone can write any DID in their own history. The DID must also have listed
-  the key, or the answer is "no" (case 16).
-
-**Still open:** other tools will not know this property. A standard way to name
-the DID is needed.
+**Still open:** whether this is the right rule. A history whose first key was
+never listed is refused for good, even when the DID signed every later version.
 
 ## Question 3. A stolen old key that backdates
 
@@ -123,3 +122,28 @@ existed, from someone other than the signer:
 The checker takes extra evidence as a list (`Evidence` in
 [`check.rs`](crates/core/src/check.rs)). A new kind can be added without
 changing how the checker is called. A backdating rule gets to read it.
+
+# When the DID history given is out of date
+
+This is not an open question. It is how the checker answers, and what it costs.
+
+A saved DID history may stop before the document entry it is used to check. If
+it does not list the signing key, the answer depends
+on what it does show:
+
+| The DID history given | Answer | Case |
+|---|---|---|
+| never lists the key, and goes past the entry's date | no | 16 |
+| never lists the key, and ends before the entry's date | can't tell | 48, 49, 50 |
+| listed the key, then removed it before the entry's date | no | 35, 36 |
+| adds the key only in an entry that is refused, then ends | can't tell | 20, 30 |
+
+- The DID may have added the key later, so a "no" could be wrong. The checker
+  warns with `did-history-ends-before-entry`.
+- **The cost:** a false claim dated after the DID history ends also gets "can't
+  tell" (case 50). From the saved files it looks the same as a genuine version.
+  It never gets a "yes". A newer copy of the DID history settles it.
+- A removed key gets "no". A DID could list a removed key again later. The
+  checker does not allow for that unless the DID history given shows it.
+- If the key **is** still listed where the DID history ends, the answer is "yes"
+  with the same warning. That is case 34, which is not solved.

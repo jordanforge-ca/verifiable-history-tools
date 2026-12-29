@@ -1,8 +1,8 @@
 {
-  "description": "The DID entry adding the key has no approval, so the key does not count.",
+  "description": "The DID entry adding the key has no approval, so the key does not count. The approval may only be missing from the saved files, so this is not a no.",
   "expected": {
-    "changes": "no",
-    "publisher": "no",
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
     "savedFiles": "cant_tell",
     "version": "cant_tell",
     "what": "yes"

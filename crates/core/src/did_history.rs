@@ -142,27 +142,44 @@ impl DidHistory {
             && version.document["id"] == did
             && assertion_keys(&version.document).iter().any(|k| k == key);
 
-        if let Some((reason, failed_at)) = &self.problem {
-            if listed && at >= *failed_at {
-                return Listing::CannotTell(format!(
-                    "the DID history has an entry that does not verify ({reason}), so what {did} listed on {when} is unknown"
-                ));
-            }
-            if !listed {
-                return Listing::NotListed(format!(
-                    "{did} did not list the signing key on {when}. A later DID entry that would change this does not count: {reason}"
-                ));
-            }
-        }
         if listed {
-            Listing::Listed
-        } else if version.deactivated {
-            Listing::NotListed(format!("{did} was deactivated before {when}"))
-        } else {
-            Listing::NotListed(format!(
-                "{did} did not list the signing key under assertionMethod on {when}"
-            ))
+            return match &self.problem {
+                Some((reason, failed_at)) if at >= *failed_at => Listing::CannotTell(format!(
+                    "the DID history has an entry that does not verify ({reason}), so what {did} listed on {when} is unknown"
+                )),
+                _ => Listing::Listed,
+            };
         }
+        // Nothing can follow a deactivation, so this holds for any later date.
+        if version.deactivated {
+            return Listing::NotListed(format!("{did} was deactivated before {when}"));
+        }
+        // Listed once and then removed. That is on record, so it stands.
+        if self
+            .versions
+            .iter()
+            .any(|v| v.time <= at && assertion_keys(&v.document).contains(key))
+        {
+            return Listing::NotListed(format!(
+                "{did} had removed the signing key from assertionMethod by {when}"
+            ));
+        }
+        // The DID may have added the key in an entry this copy does not have.
+        if at > self.last_time() {
+            let ends = time::format(self.last_time());
+            let refused = self
+                .problem
+                .as_ref()
+                .map_or_else(String::new, |(reason, _)| {
+                    format!(". A later entry is there but does not count: {reason}")
+                });
+            return Listing::CannotTell(format!(
+                "the DID history given ends on {ends}, before {when}, and does not list the signing key. {did} may have added it later{refused}"
+            ));
+        }
+        Listing::NotListed(format!(
+            "{did} did not list the signing key under assertionMethod on {when}"
+        ))
     }
 
     /// Whether the newest DID document we hold still lists the key.

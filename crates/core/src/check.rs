@@ -5,7 +5,7 @@ use serde_json::Value;
 use crate::did_history::{DidHistory, Listing};
 use crate::docvh::{self, DocVh, Register};
 use crate::keys;
-use crate::policy::{Policies, Signing, first_key_listed_before_history};
+use crate::policy::{Policies, Signing, did_history_ends_warning, first_key_listed_before_history};
 use crate::report::{Answer, Change, CopyInfo, Finding, Questions, Report, Warning};
 use crate::time::{self, Time};
 use crate::vhlog::{self, Entry, Log};
@@ -126,6 +126,13 @@ pub fn check(input: &CheckInput<'_>, policies: &Policies) -> Report {
         policies,
         &mut warnings,
     );
+    if let Some(ends) = did_history_too_short(&log, &links, &did_histories)
+        && !warnings
+            .iter()
+            .any(|w| w.code == "did-history-ends-before-entry")
+    {
+        warnings.push(did_history_ends_warning(ends));
+    }
     let changes: Vec<Change> = log
         .entries
         .iter()
@@ -299,6 +306,22 @@ fn link_entry(
         Some(did) => lookup_all(did, entry, histories),
     };
     EntryLink { did, listing }
+}
+
+/// When an entry cannot be checked because the DID history given stops before
+/// it, the time that DID history ends.
+fn did_history_too_short(
+    log: &Log,
+    links: &[EntryLink],
+    histories: &[Result<DidHistory, String>],
+) -> Option<Time> {
+    log.entries.iter().zip(links).find_map(|(entry, link)| {
+        if !matches!(link.listing, Listing::CannotTell(_)) {
+            return None;
+        }
+        let ends = select(histories, link.did.as_ref()?).ok()?.last_time();
+        (entry.version_time > ends).then_some(ends)
+    })
 }
 
 fn select<'a>(
@@ -611,6 +634,12 @@ fn saved_files(
         .any(|h| h.as_ref().map_or(true, |h| h.problem.is_some()))
     {
         return Finding::cant_tell("part of a DID history does not verify");
+    }
+    if let Some(ends) = did_history_too_short(log, links, histories) {
+        return Finding::cant_tell(format!(
+            "the saved DID history ends on {}, too early to check every entry",
+            time::format(ends)
+        ));
     }
     Finding::yes(
         "every check used only the saved files. No website or current key was needed. This does not cover whether anything newer exists",
