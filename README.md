@@ -54,7 +54,7 @@ cargo run -p vh -- check path/to/document.md --want 1.0 --json
 - That the publisher wrote it, or was first. Anyone can record any file in
   their own history under their own DID.
 
-Also out of scope: credentials, communities, hosting and a website. There is no
+Also out of scope: credentials, communities and hosting documents. There is no
 publishing tool yet.
 
 ## What is not solved
@@ -102,6 +102,7 @@ did:webvh 1.0 DIDs work.
 | `crates/cli` | The `vh` command. |
 | `crates/testgen` | A small signer that writes the test files. |
 | `test-cases` | One folder per case. Format: [test-cases/README.md](test-cases/README.md). |
+| `site` | The web page: the goal, the open questions and a few cases. |
 
 DID history is checked by `didwebvh-rs`. Signatures are checked by
 `affinidi-data-integrity`. Both are pinned to 0.11.1. The VH Log and `doc-vh`
@@ -124,6 +125,20 @@ cargo run -p vh-testgen   # rewrites test-cases/ (not the VH Log example)
 
 Rewriting the test files changes their signatures. The expected answers stay
 the same.
+
+## The web page
+
+```sh
+cargo build -p vh --locked
+python3 site/build.py    # writes target/site
+```
+
+Open `target/site/index.html` in a browser. The words are in `site/index.html`.
+The answers come from running the checker, and the build stops if they no longer
+match the words. A merge to `main` publishes the page with GitHub Pages.
+The look comes from the
+[Verifiable History design system](https://github.com/jordanforge-ca/verifiable-history/tree/main/design/system).
+Its fonts have their own licences, in `site/assets/fonts`.
 
 ## No endorsement
 

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linking a document to its DID: three open questions</title>
+<meta name="description" content="An experiment with did:webvh and doc-vh, and the three questions it could not answer.">
+<link rel="icon" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/components.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="vh">
+<header class="vh-header">
+  <a href="#top"><img src="assets/verifiable-history.svg" alt="Verifiable History" width="287" height="38"></a>
+  <nav aria-label="Main">
+    <a href="#goal">Goal</a>
+    <a href="#questions">Open questions</a>
+    <a href="#works">What works</a>
+    <a href="https://github.com/jordanforge-ca/verifiable-history-tools">Code on GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+<section class="part" id="goal">
+  <h1 class="display">Linking a document to its DID</h1>
+  <p class="lead">We want anyone to be able to pick up a Markdown file, even years later, and check which DID published it and which version it is.</p>
+  <p>We built a small checker to try this with did:webvh and doc-vh. Most of it works. Three questions are still open, and we would like your help with them.</p>
+
+  <figure class="model">
+    <div class="box">
+      <h2 class="heading-3">The DID's history</h2>
+      <p>did:webvh. Lists the keys that may sign documents.</p>
+      <p class="spot">Question 3 is here</p>
+    </div>
+    <div class="links">
+      <p class="link">lists the signing key of</p>
+      <p class="link link-back">names its DID<span class="spot">Question 1 is here</span></p>
+    </div>
+    <div class="box">
+      <h2 class="heading-3">The document's history</h2>
+      <p>doc-vh. Has one signed entry for each change.</p>
+      <p class="spot">Question 2 is here</p>
+    </div>
+    <div class="links">
+      <p class="link">records the hash of</p>
+    </div>
+    <div class="box">
+      <h2 class="heading-3">The document</h2>
+      <p>One Markdown file for each version.</p>
+    </div>
+  </figure>
+
+  <div class="notes">
+    <p><b>One rule we chose.</b> The DID comes first. It must already list the key that signs the document's first entry.</p>
+    <p><b>Out of scope.</b> Who is behind the DID, and whether the document is true.</p>
+  </div>
+</section>
+
+<section class="part tint" id="questions">
+  <h2 class="heading-1">Three questions we can't answer yet</h2>
+
+  <article class="question" id="question-1">
+    <h3 class="heading-2"><span class="number">1</span> How should a document name its DID?</h3>
+    <div class="columns">
+      <div>
+        <p>doc-vh has no standard place for this. We added a <code>publisher</code> property to each version record. It is allowed, but other tools won't know what it means.</p>
+        <dl class="compare">
+          <div><dt>With <code>publisher</code>, is it shown which DID published it?</dt><dd>{{publisher 01}}</dd></div>
+          <div><dt>Without it?</dt><dd>{{publisher 24}}</dd></div>
+        </dl>
+        <p><b>What we'd like to know:</b> where should this link go, and should doc-vh define it?</p>
+      </div>
+      <pre class="vh-code" tabindex="0" role="region" aria-label="Version record with a publisher">{{record 01}}</pre>
+    </div>
+    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%201%3A%20How%20should%20a%20document%20name%20its%20DID%3F">Reply to question 1</a> <a href="{{files 01}}">Files with a publisher</a> <a href="{{files 24}}">Files without a publisher</a></p>
+  </article>
+
+  <article class="question" id="question-2">
+    <h3 class="heading-2"><span class="number">2</span> How do we stop a stolen old key from backdating?</h3>
+    <p>Every date in these histories is the signer's own claim. Someone who steals a replaced key can sign today and write an earlier date.</p>
+    <ol class="steps">
+      <li><b>5 January 2025</b>The DID lists the key.</li>
+      <li><b>1 June 2025</b>The DID replaces the key.</li>
+      <li><b>Some time later</b>A thief signs a false version 1.1 with the old key, and dates it 20 February 2025.</li>
+    </ol>
+    <dl class="compare">
+      <div><dt>Our checker says the DID published it</dt><dd>{{publisher 31}}</dd></div>
+      <div><dt>It should say</dt><dd><span class="answer answer-cant_tell">Can't tell</span></dd></div>
+    </dl>
+    <p>The checker warns that it can't confirm the date, but a warning is not a fix. Comparing with the real history exposes this version, but a whole new document made the same way has nothing to compare with. Distrusting every replaced key would catch both, but it would also cast doubt on genuine older versions.</p>
+    <p><b>What we'd like to know:</b> what evidence of <em>when</em> an entry was signed could come from someone other than the signer?</p>
+    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%202%3A%20How%20do%20we%20stop%20a%20stolen%20old%20key%20from%20backdating%3F">Reply to question 2</a> <a href="{{files 31}}">Files for the false version</a> <a href="{{files 33}}">Files for the false new document</a></p>
+  </article>
+
+  <article class="question" id="question-3">
+    <h3 class="heading-2"><span class="number">3</span> How can a reader tell that a DID's history is out of date?</h3>
+    <p>A saved copy that stops early looks complete. If a key was removed after it stops, the reader can't see that. No false date is needed.</p>
+    <p>Here a false version is signed with a removed key and carries its true date, 1 July 2025. Only the copy of the DID's history differs.</p>
+    <dl class="compare">
+      <div><dt>With an old copy, the checker says the DID published it</dt><dd>{{publisher 34}}</dd></div>
+      <div><dt>With the full history</dt><dd>{{publisher 35}}</dd></div>
+    </dl>
+    <p><b>What we'd like to know:</b> should a DID's history show how fresh it is, and how?</p>
+    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%203%3A%20How%20can%20a%20reader%20tell%20that%20a%20DID%27s%20history%20is%20out%20of%20date%3F">Reply to question 3</a> <a href="{{files 34}}">Files with the old copy</a> <a href="{{files 35}}">Files with the full history</a></p>
+  </article>
+
+  <div class="question">
+    <h3 class="heading-3">Two smaller ones</h3>
+    <p>The test cases don't cover these yet.</p>
+    <ul>
+      <li>How does software learn that a path under a DID holds documents like these?</li>
+      <li>When a signing key is replaced, the DID and the document's history both have to change. How do they stay in step?</li>
+    </ul>
+  </div>
+</section>
+
+<section class="part" id="works">
+  <h2 class="heading-1">What works</h2>
+  <p>There are {{total cases}} test cases. {{total passed}} give the right answer, and the other {{total open}} belong to questions 2 and 3. Pick a situation to see the checker's answers.</p>
+  <div class="vh-row" id="pick" hidden>
+    <button type="button" class="vh-button" aria-pressed="true" data-show="current">Newest version</button>
+    <button type="button" class="vh-button" aria-pressed="false" data-show="old">Old version</button>
+    <button type="button" class="vh-button" aria-pressed="false" data-show="changed">One word changed</button>
+    <button type="button" class="vh-button" aria-pressed="false" data-show="stranger">Someone else's version</button>
+  </div>
+  <div id="situations" aria-live="polite">
+    <article class="situation" id="current">
+      <div><h3 class="heading-3">The newest version</h3>
+      <p>Saved files alone can't show that nothing newer exists, so the checker doesn't claim it.</p>
+      <div class="copy">{{document 01}}</div><p><a href="{{files 01}}">Files for the newest version</a></p></div>
+      {{answers 01}}
+    </article>
+    <article class="situation" id="old">
+      <div><h3 class="heading-3">An old version</h3>
+      <p>It is a true copy, but the history records a later version, 2.0.</p>
+      <div class="copy">{{document 02}}</div><p><a href="{{files 02}}">Files for the old version</a></p></div>
+      {{answers 02}}
+    </article>
+    <article class="situation" id="changed">
+      <div><h3 class="heading-3">A copy with one word changed</h3>
+      <p>“Do not use” became “Do use”. The copy matches nothing in the history.</p>
+      <div class="copy">{{document 06}}</div><p><a href="{{files 06}}">Files for the changed copy</a></p></div>
+      {{answers 06}}
+    </article>
+    <article class="situation" id="stranger">
+      <div><h3 class="heading-3">Someone else's version</h3>
+      <p>A stranger made their own history and named the real DID in it. That DID never listed their key.</p>
+      <div class="copy">{{document 16}}</div><p><a href="{{files 16}}">Files for someone else's version</a></p></div>
+      {{answers 16}}
+    </article>
+  </div>
+</section>
+</main>
+
+<footer class="part" data-theme="dark">
+  <p>This is an experiment. Don't rely on it for real decisions. The documents, DIDs and keys are made up for testing.</p>
+  <p>It follows VH Log 0.1 with its doc-vh example, and did:webvh 1.0 and 1.1. <a href="https://github.com/jordanforge-ca/verifiable-history-tools#specifications-followed">Exact specification versions</a></p>
+  <p>The Decentralized Identity Foundation has not endorsed it.</p>
+</footer>
+<script src="page.js"></script>
+</body>
+</html>
