@@ -1,0 +1,15 @@
+{
+  "name": "did-linked-documents",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DID-Linked Documents: draft specification",
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs",
+    "edit": "node edit.mjs"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "spec-up": "^0.12.2"
+  }
+}

@@ -20,6 +20,12 @@ jobs:
       - name: Install the Rust version in rust-toolchain.toml
         run: rustup toolchain install
       - run: cargo build -p vh --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Render the draft specification
+        working-directory: specification
+        run: npm ci --ignore-scripts && npm run render
       - run: python3 site/build.py
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -1,0 +1,57 @@
+{
+  "plugins": ["./spec-refs.mjs"],
+  "specs": [
+    {
+      "title": "DID-Linked Documents (Draft)",
+      "spec_directory": "./spec",
+      "markdown_paths": [
+        "header.md",
+        "abstract.md",
+        "specification.md",
+        "security_and_privacy.md",
+        "open_questions.md",
+        "definitions.md",
+        "references.md"
+      ],
+      "output_path": "./next",
+      "spec_refs": [
+        {
+          "vhlog": {
+            "href": "https://identity.foundation/vhlog/",
+            "title": "VH Log -- Verifiable History Log",
+            "rawDate": "n.d.",
+            "authors": ["Stephen Curran"],
+            "status": "Editors Draft"
+          }
+        },
+        {
+          "doc-vh": {
+            "href": "https://github.com/decentralized-identity/vhlog/tree/main/examples/doc-vh",
+            "title": "doc-vh: A Verifiable History of a Document",
+            "rawDate": "n.d.",
+            "authors": ["Stephen Curran"],
+            "status": "Example Extension of VH Log"
+          }
+        },
+        {
+          "didvh": {
+            "href": "https://github.com/decentralized-identity/vhlog/tree/main/examples/didvh",
+            "title": "The did:vh DID Method on VH Log",
+            "rawDate": "n.d.",
+            "authors": ["Stephen Curran"],
+            "status": "Example Extension of VH Log"
+          }
+        },
+        {
+          "didwebvh": {
+            "href": "https://identity.foundation/didwebvh/",
+            "title": "The did:webvh DID Method",
+            "rawDate": "n.d.",
+            "authors": ["Stephen Curran", "John Jordan", "Andrew Whitehead", "Brian Richter", "Michel Sahli", "Martina Kolpondinos", "Dmitri Zagidulin"],
+            "status": "DIF Specification"
+          }
+        }
+      ]
+    }
+  ]
+}

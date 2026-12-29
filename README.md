@@ -19,6 +19,10 @@ charter or a government program profile.
 
 **This is an experiment. Do not rely on it for real decisions.**
 
+The rules are written down in a [draft
+specification](https://jordanforge-ca.github.io/verifiable-history-tools/specification/).
+Its proposals and open questions are not decided.
+
 ## Two levels
 
 Start with the base. Add the list when you need it.
@@ -259,6 +263,7 @@ did:webvh 1.0 DIDs work.
 | `address-cases` | The same, for the check at the publisher's address, with and without approvers. |
 | `list-cases` | The same, for a DID that names a signed list. |
 | `did-vh-cases` | The same, for a publisher whose DID is a `did:vh`. |
+| `specification` | The draft specification, written in [Spec-Up](https://github.com/decentralized-identity/spec-up). |
 | `site` | The web page: the goal, the open questions and a few cases. |
 
 A `did:webvh` history is checked by `didwebvh-rs`. Signatures are checked by
@@ -287,10 +292,13 @@ the same.
 
 ```sh
 cargo build -p vh --locked
+npm ci --prefix specification
+npm run render --prefix specification    # needs Node.js
 python3 site/build.py    # writes target/site
 ```
 
-Open `target/site/index.html` in a browser. The words are in `site/index.html`.
+Open `target/site/index.html` in a browser. The words are in `site/index.html`, and
+the draft specification's are in `specification/spec`.
 The answers come from running the checker, and the build stops if they no longer
 match the words. A merge to `main` publishes the page with GitHub Pages.
 The look comes from the
