@@ -67,14 +67,13 @@ A related case needs no backdating. A saved DID history that stops before a key
 was removed makes the removed key look current. The saved file alone cannot
 show that it was cut short.
 
-This question is still open. So are how a document should name its DID, and who
-signs the first entry. All three have provisional rules. See
-[OPEN-QUESTIONS.md](OPEN-QUESTIONS.md).
+This question is still open. So is how a document should name its DID. Both
+have provisional rules. See [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md).
 
-## The provisional rule for the first entry
+## The rule for the first entry
 
-This is not decided. For now, the DID must exist first. It must already list the
-key that signs the history's first entry. No later entry can take over a history
+This is decided: the DID comes before the document. It must already list the key
+that signs the history's first entry. No later entry can take over a history
 started with an unlisted key. "First" goes by the signers' own claimed dates.
 
 ## Specifications followed

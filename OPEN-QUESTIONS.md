@@ -1,12 +1,13 @@
-# Open questions
+# Open and decided questions
 
-Three things no specification settles. **None of them is decided.** Each has a
-provisional rule, so the checker can run and the tests can show what follows.
+Three things no specification settles. One is decided: the DID comes before the
+document. The other two are still open and have provisional rules, so the
+checker can run and the tests can show what follows.
 
 | Question | Status |
 |---|---|
 | 1. How does a document name its DID? | Open. Provisional choice. |
-| 2. Who signs the first entry? | Open. Provisional rule. |
+| 2. Who signs the first entry? | **Decided.** The DID comes first. |
 | 3. A stolen old key that backdates | Open. Provisional behaviour. |
 
 Each has one named rule in
@@ -32,7 +33,10 @@ the DID is needed.
 
 ## Question 2. Who signs the first entry?
 
-**Provisional rule:**
+**Decided.** The DID comes before the document, so the link holds from the
+first entry. A document that existed first would have an uncertain origin.
+
+**The rule:**
 
 - The DID must exist first.
 - It must already list, under `assertionMethod`, the key that signs the
@@ -67,9 +71,6 @@ question 3.
 | 44 | The DID adds it one second later | no |
 | 45 | The DID is created after the first entry | no |
 | 46, 47 | A second DID tries to take over | no |
-
-**Still open:** whether this is the right rule. A history whose first key was
-never listed is refused for good, even when the DID signed every later version.
 
 ## Question 3. A stolen old key that backdates
 

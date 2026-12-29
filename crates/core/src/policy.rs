@@ -1,8 +1,8 @@
 //! The rules no specification gives. See `OPEN-QUESTIONS.md`.
 //!
-//! Three questions are still open, and their rules are **provisional** and
-//! replaceable: [`PublisherNaming`], [`first_key_listed_before_history`] and
-//! [`BackdatingRule`].
+//! Two questions are still open, and their rules are **provisional** and
+//! replaceable: [`PublisherNaming`] and [`BackdatingRule`]. One is decided, the
+//! DID comes before the document: [`first_key_listed_before_history`].
 
 use serde_json::Value;
 
@@ -28,11 +28,9 @@ impl PublisherNaming for PublisherProperty {
     }
 }
 
-/// Open question 2: who signs the first entry?
-///
-/// Provisional: the DID must exist first and must
-/// already list, under `assertionMethod`, the key that signs the history's first
-/// entry. No later entry can take over a history started with an unlisted key.
+/// Question 2, **decided**: the DID comes before the document. It must exist
+/// first and must already list, under `assertionMethod`, the key that signs the
+/// history's first entry. No later entry can take over a history started with an unlisted key.
 ///
 /// `first` is the lookup of that key in the DID document as it stood at the
 /// first entry's date. A DID entry with that same time counts. Both dates are

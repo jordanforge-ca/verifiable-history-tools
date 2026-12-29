@@ -1230,7 +1230,7 @@ async fn hostile_did_histories() -> Vec<Case> {
     ]
 }
 
-/// The provisional rule: the DID exists first and already lists the first key.
+/// The decided rule: the DID exists first and already lists the first key.
 async fn first_key_rule() -> Vec<Case> {
     let k0 = Key::ml_dsa("document key 0");
     let k1 = Key::ml_dsa("document key 1");
