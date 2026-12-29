@@ -15,9 +15,10 @@
   <a href="#top"><img src="assets/verifiable-history.svg" alt="Verifiable History" width="287" height="38"></a>
   <nav aria-label="Main">
     <a href="#goal">Goal</a>
-    <a href="#works">What works</a>
-    <a href="#keys">Managing keys</a>
-    <a href="#questions">Open questions</a>
+    <a href="#levels">Two levels</a>
+    <a href="#found">What we found</a>
+    <a href="#gaps">Gaps</a>
+    <a href="#questions">Questions</a>
     <a href="https://github.com/jordanforge-ca/verifiable-history-tools">Code on GitHub</a>
   </nav>
 </header>
@@ -26,7 +27,7 @@
 <section class="part" id="goal">
   <h1 class="display">A document, its verifiable history and a DID</h1>
   <p class="lead">Each one is simple on its own. Linked together, they let anyone pick up a file, even years later, and check which DID published it, which version it is and what changed.</p>
-  <p>We built a small checker to try this with did:webvh, doc-vh and Markdown files. It works.</p>
+  <p>We want this to be a small building block that works the same way for a policy, an agent charter or a government program profile. We built an experimental checker to test it with did:webvh, doc-vh and Markdown files.</p>
 
   <figure class="model">
     <div class="box">
@@ -51,24 +52,45 @@
   </figure>
 
   <div class="enables">
-    <h2 class="heading-2">What this makes possible</h2>
+    <h2 class="heading-2">The benefits</h2>
     <ul>
       <li><b>A copy can travel.</b> With its history files saved beside it, it can be checked anywhere, even after the website is gone.</li>
       <li><b>Every change has a signer.</b> The history shows each version and the DID that signed it.</li>
       <li><b>The right version can be found.</b> That can be the latest one recorded, or the one that applied on a given date.</li>
-      <li><b>One DID can publish many documents.</b> Each has its own history, and a new version doesn't need a change to the DID.</li>
+      <li><b>It can start small and grow.</b> One document needs only a DID and a history. An organization can add a signed list of all its documents.</li>
     </ul>
   </div>
-
-  <div class="notes">
-    <p><b>One rule we chose.</b> The DID comes first. It must already list the key that signs the document's first entry.</p>
-    <p><b>Out of scope.</b> Who is behind the DID, and whether the document is true.</p>
-  </div>
+  <p><b>Out of scope.</b> Who is behind the DID, and whether the document is true.</p>
 </section>
 
-<section class="part tint" id="works">
-  <h2 class="heading-1">What works</h2>
-  <p>These answers come from the checker, using saved files only. Pick a situation to see them.</p>
+<section class="part tint" id="levels">
+  <h2 class="heading-1">Two levels: start simple, then grow</h2>
+  <div class="parts">
+    <div>
+      <h3 class="heading-3">The base: one document</h3>
+      <p>The DID lists the key that signs the document. The document's history names the DID. Software can also check that the publisher's own address holds the file.</p>
+      <p><b>Suits</b> a publisher with one or a few documents.</p>
+    </div>
+    <div>
+      <h3 class="heading-3">With a list: many documents</h3>
+      <p>The DID names one signed list, once. The list names each document by its permanent ID. Each document's history then looks after its own keys.</p>
+      <p><b>Suits</b> an organization. New documents, versions and keys need no change to the DID.</p>
+    </div>
+  </div>
+
+  <h3 class="heading-2">Policy and process come with it</h3>
+  <p>With the list, publishing becomes a decision on the record. This is the process we propose. It has not been tried in a real organization yet.</p>
+  <ol class="process">
+    <li><b>Request.</b> The program owner asks to publish a document, and approves its exact text.</li>
+    <li><b>Check.</b> The team that runs the DID confirms the owner's authority, and signs what the owner approved.</li>
+    <li><b>Endorse.</b> The team adds the document to the list, and an independent approver signs that change. Anyone can check this endorsement.</li>
+    <li><b>Release.</b> The web team puts the signed files on the website. It holds no keys.</li>
+  </ol>
+</section>
+
+<section class="part" id="found">
+  <h2 class="heading-1">What we found</h2>
+  <p>The base works from saved files. These answers come from the checker. Pick a situation to see them.</p>
   <div class="vh-row" id="pick" hidden>
     <button type="button" class="vh-button" aria-pressed="true" data-show="later">Ten years later</button>
     <button type="button" class="vh-button" aria-pressed="false" data-show="current">Newest version</button>
@@ -108,87 +130,78 @@
       {{answers 16}}
     </article>
   </div>
-  <p>{{total passed}} of our {{total cases}} test cases give the right answer. The other {{total open}} are the <a href="#limits">known limits</a> below.</p>
+  <!--LIST RESULTS-->
+
+  <h3 class="heading-2">Looking after keys</h3>
+  <p>Like anything that relies on keys, this needs strong policy, security and configuration. These specifications already help.</p>
+  <ul class="plain">
+    <li><b>Pre-rotation.</b> The next key is committed to in advance, by hash only. A stolen current key can't take over the DID.</li>
+    <li><b>Witnesses.</b> Others can be required to approve a change to the DID, the list or a document.</li>
+    <li><b>Key replacement.</b> Keys can be replaced, and older versions can still be checked.</li>
+  </ul>
 </section>
 
-<section class="part" id="keys">
-  <h2 class="heading-1">Managing keys</h2>
-  <p>Like anything that relies on keys, this needs strong policy, security and configuration. These specifications already help, and we tested two additions.</p>
-
+<section class="part tint" id="gaps">
+  <h2 class="heading-1">The gaps</h2>
   <div class="parts">
     <div>
-      <h3 class="heading-3">Already in the specifications</h3>
+      <h3 class="heading-3">Not defined in any specification we have read</h3>
       <ul>
-        <li><b>Pre-rotation.</b> The DID commits to its next update keys in advance, so a stolen current key can't take over the DID.</li>
-        <li><b>Witnesses.</b> Others can be required to approve each change to the DID.</li>
-        <li><b>Key replacement.</b> The DID can replace a signing key, and older versions can still be checked.</li>
+        <li>How a document names its DID.</li>
+        <li>A service type, so a DID can say “this is my list of documents”.</li>
+        <li>A format for that list.</li>
+        <li>A rule for checkers: from the DID to its list, to the document's ID, to its history.</li>
       </ul>
+      <p>We made up names for these so we could test them. DID Core, did:webvh and VH Log did not need to change.</p>
     </div>
-    <div>
-      <h3 class="heading-3">What we added and tested</h3>
-      <ul>
-        <li><b>A check at the publisher's address.</b> The DID gives the address. The checker confirms a copy if that address holds the same file.</li>
-        <li><b>Approvers, if the publisher wants them.</b> The DID names them, such as any 2 of 3. Their approvals can be saved with a copy, so it can be confirmed without the website.</li>
-      </ul>
+    <div id="limits">
+      <h3 class="heading-3">Known limits</h3>
+      <!--LIMITS-->
     </div>
-  </div>
-
-  <div id="limits">
-    <p><b>Known limits.</b> In saved files alone, a false version signed with a stolen key can look genuine. The address check stops that, unless the website is broken into too. Approvers stop that as well, unless enough of their keys are also stolen. An old copy of the DID's history can hide that keys or approvers were replaced. A website that is broken into can show an old version as the newest.</p>
-    <p>The websites in these tests were simulated with folders of files. <a href="https://github.com/jordanforge-ca/verifiable-history-tools/blob/main/OPEN-QUESTIONS.md#checking-at-the-publishers-address">Test results for the address check</a> <a href="https://github.com/jordanforge-ca/verifiable-history-tools/blob/main/OPEN-QUESTIONS.md#approvers-named-in-the-did">Test results for approvers</a></p>
   </div>
 </section>
 
-<section class="part tint" id="questions">
-  <h2 class="heading-1">Three questions for you</h2>
+<section class="part" id="questions">
+  <h2 class="heading-1">Questions for you</h2>
 
   <article class="question" id="question-1">
-    <h3 class="heading-2"><span class="number">1</span> How should a document name its DID?</h3>
-    <div class="columns">
-      <div>
-        <p>doc-vh has no standard place for this. We added a <code>publisher</code> property to each version record. It is allowed, but other tools won't know what it means.</p>
-        <p>The address check also needs the DID in the document's own text. For now that is a line starting <code>Published by:</code>.</p>
-        <dl class="compare">
-          <div><dt>With <code>publisher</code>, is it shown which DID published it?</dt><dd>{{publisher 01}}</dd></div>
-          <div><dt>Without it?</dt><dd>{{publisher 24}}</dd></div>
-        </dl>
-        <p><b>What we'd like to know:</b> where should this link go, and should doc-vh define it?</p>
-      </div>
-      <pre class="vh-code" tabindex="0" role="region" aria-label="Version record with a publisher">{{record 01}}</pre>
-    </div>
-    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%201%3A%20How%20should%20a%20document%20name%20its%20DID%3F">Reply to question 1</a> <a href="{{files 01}}">Files with a publisher</a> <a href="{{files 24}}">Files without a publisher</a></p>
+    <h3 class="heading-2"><span class="number">1</span> Are we on the right track?</h3>
+    <p>We are joining did:webvh and doc-vh with as few new pieces as we can.</p>
+    <p><b>What we'd like to know:</b> does this fit where the specifications are going? Is there something that already does part of it?</p>
+    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%201%3A%20Are%20we%20on%20the%20right%20track%3F">Reply to question 1</a></p>
   </article>
 
   <article class="question" id="question-2">
-    <h3 class="heading-2"><span class="number">2</span> Where should approvers for documents be defined?</h3>
+    <h3 class="heading-2"><span class="number">2</span> How should one document and its DID be linked?</h3>
     <div class="columns">
       <div>
-        <p>did:webvh witnesses approve changes to the DID. Signing a document doesn't change the DID, so they never see it. We let the DID name approvers for its documents too.</p>
-        <p>We have not found this in any specification we have read. We made up the type <code>DocumentApprovers</code>. <code>witness</code> has the same shape as VH Log's own parameter.</p>
-        <p><b>What we'd like to know:</b> is this a good approach, and which specification should define it?</p>
+        <p>Today the document's history names the DID in a <code>publisher</code> property, and the DID lists the signing key. doc-vh allows the property, but other tools won't know what it means.</p>
+        <p>The DID could name the document's permanent ID instead of its key. Then both levels would work the same way, and no other key in the DID could publish it.</p>
+        <p><b>What we'd like to know:</b> should the DID name the key or the document? Should doc-vh define how a document names its DID?</p>
       </div>
-      <pre class="vh-code" tabindex="0" role="region" aria-label="Service in the DID document that names approvers">{{approvers 20}}</pre>
-    </div>
-    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%202%3A%20Where%20should%20approvers%20for%20documents%20be%20defined%3F">Reply to question 2</a> <a href="{{address files 20}}">Files with approvals</a></p>
+      <pre class="vh-code" tabindex="0" role="region" aria-label="Version record with a publisher">{{record 01}}</pre>    </div>
+    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%202%3A%20How%20should%20one%20document%20and%20its%20DID%20be%20linked%3F">Reply to question 2</a> <a href="{{files 01}}">Files with a publisher</a> <a href="{{files 24}}">Files without a publisher</a></p>
   </article>
 
   <article class="question" id="question-3">
-    <h3 class="heading-2"><span class="number">3</span> How can a DID's history show how fresh it is?</h3>
-    <p>A saved copy that stops early looks complete. The reader can't see that a key or an approver was replaced later. Getting the history from the DID's address helps, but a saved copy can't always be compared with it.</p>
-    <p><b>What we'd like to know:</b> should a DID's history show how fresh it is, and how?</p>
-    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%203%3A%20How%20can%20a%20DID%27s%20history%20show%20how%20fresh%20it%20is%3F">Reply to question 3</a> <a href="{{files 34}}">Files with an old copy</a> <a href="{{files 35}}">Files with the full history</a></p>
+    <h3 class="heading-2"><span class="number">3</span> Where should the list of documents be defined?</h3>
+    <div class="columns">
+      <div>
+        <p>In our test the list is itself a doc-vh history, so it has versions, pre-rotation and witnesses too.</p>
+        <p><b>What we'd like to know:</b> is a list like this a good approach, and which specification should define it?</p>
+      </div>
+      <!--LIST JSON-->
+    </div>
+    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%203%3A%20Where%20should%20the%20list%20of%20documents%20be%20defined%3F">Reply to question 3</a></p>
   </article>
 
-  <div class="question">
-    <h3 class="heading-3">Two smaller ones</h3>
-    <p>The test cases don't cover these yet.</p>
-    <ul>
-      <li>How does software learn that a path under a DID holds documents like these?</li>
-      <li>When a signing key is replaced, the DID and the document's history both have to change. How do they stay in step?</li>
-    </ul>
-  </div>
+  <article class="question" id="question-4">
+    <h3 class="heading-2"><span class="number">4</span> How can a saved history show how fresh it is?</h3>
+    <p>A saved copy that stops early looks complete. The reader can't see that a key was replaced or a document withdrawn later.</p>
+    <p><b>What we'd like to know:</b> should a history show how fresh it is, and how?</p>
+    <p class="vh-row"><a class="vh-button vh-button-main" href="https://github.com/jordanforge-ca/verifiable-history-tools/issues/new?title=Question%204%3A%20How%20can%20a%20saved%20history%20show%20how%20fresh%20it%20is%3F">Reply to question 4</a> <a href="{{files 34}}">Files with an old copy</a> <a href="{{files 35}}">Files with the full history</a></p>
+  </article>
 </section>
-
 </main>
 
 <footer class="part" data-theme="dark">
