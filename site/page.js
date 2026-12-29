@@ -9,4 +9,4 @@ function show(id) {
 }
 for (const button of buttons) button.addEventListener("click", () => show(button.dataset.show));
 document.getElementById("pick").hidden = false;
-show("current");
+show("later");

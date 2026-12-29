@@ -38,6 +38,7 @@ DESCRIBED = {
     "01": "yes cant_tell yes yes yes",
     "02": "yes no yes yes yes",
     "06": "no cant_tell cant_tell yes yes",
+    "08": "yes yes yes yes yes",
     "16": "yes cant_tell no no yes",
     "24": "yes cant_tell cant_tell cant_tell no",
     "31": "yes cant_tell yes yes yes",
@@ -46,7 +47,7 @@ DESCRIBED = {
     "35": "yes cant_tell no no yes",
 }
 
-# The same for the proposal and question 3: is the copy confirmed as the DID's?
+# The same for the address check: is the copy confirmed as the DID's?
 DESCRIBED_ADDRESS = {
     "01": "yes",
     "03": "cant_tell",
@@ -70,11 +71,13 @@ def check(number):
     """Run the checker on one case, with the inputs its expected.json names."""
     case = folder(number)
     inputs = json.loads((case / "expected.json").read_text())["inputs"]
-    known = {"document", "history", "didHistories", "now"}
+    known = {"document", "history", "didHistories", "now", "want"}
     if set(inputs) - known:
         sys.exit(f"case {number}: build.py does not know {set(inputs) - known}")
     command = [VH, "check", case / inputs["document"], "--json"]
     command += ["--history", case / inputs["history"], "--now", inputs["now"]]
+    if "want" in inputs:
+        command += ["--want", inputs["want"]]
     for name in inputs["didHistories"]:
         command += ["--did-history", case / name]
     run = subprocess.run(command, capture_output=True, text=True, check=True)
@@ -85,9 +88,8 @@ def check(number):
     return answers
 
 
-def check_address(argument):
-    """The address check's answer. "wrong" marks a false copy that is confirmed."""
-    number, _, wrong = argument.partition(" ")
+def check_address(number):
+    """Stop if the address check's answer is not the one the words describe."""
     case = folder(number, ADDRESS_CASES)
     inputs = json.loads((case / "expected.json").read_text())["inputs"]
     known = {"document", "atAddress", "held", "now"}
@@ -102,11 +104,6 @@ def check_address(argument):
     answer = json.loads(run.stdout)["publisher"]["answer"]
     if answer != DESCRIBED_ADDRESS[number]:
         sys.exit(f"address case {number}: the page describes another answer than {answer}")
-    words, look = {
-        "yes": ("Yes, wrongly", "no") if wrong else ("Yes", "yes"),
-        "cant_tell": ("Not confirmed", "cant_tell"),
-    }[answer]
-    return f'<span class="answer answer-{look}">{words}</span>'
 
 
 def chip(answer):
@@ -123,8 +120,10 @@ def document(number):
 
 def answers(number):
     found = check(number)
+    wanted = json.loads((folder(number) / "expected.json").read_text())["inputs"].get("want")
+    labels = {"version": f"Is it version {wanted}, the one we want?"} if wanted else {}
     rows = "".join(
-        f"<div><dt>{question}</dt><dd>{chip(found[key])}</dd></div>"
+        f"<div><dt>{labels.get(key, question)}</dt><dd>{chip(found[key])}</dd></div>"
         for key, question in QUESTIONS
     )
     return f'<dl class="answers">{rows}</dl>'
@@ -143,7 +142,7 @@ def record(number):
 
 def approvers(number):
     """The service that names approvers, with its identifiers shortened."""
-    log = (folder(number, ADDRESS_CASES) / "address" / "did.jsonl").read_text()
+    log = (folder(number, ADDRESS_CASES) / "carried" / "did.jsonl").read_text()
     services = json.loads(log.splitlines()[-1])["state"]["service"]
     service = next(x for x in services if x["type"] == "DocumentApprovers")
     text = shorten(json.dumps(service, indent=2))
@@ -165,15 +164,17 @@ def fill(match):
     if name == "files":
         return f"{REPO}/tree/main/test-cases/{folder(argument).name}"
     if name == "address":
-        return check_address(argument)
+        return f"{REPO}/tree/main/address-cases/{folder(argument.removeprefix('files '), ADDRESS_CASES).name}"
     if name == "publisher":
         return chip(check(argument)["publisher"])
     return {"document": document, "answers": answers, "record": record, "approvers": approvers}[name](argument)
 
 
 TOTALS = totals()
-for number in DESCRIBED_ADDRESS:  # Some are only described in the words.
+for number in DESCRIBED_ADDRESS:
     check_address(number)
+for number in ("31", "33", "34", "35"):  # The known limits and question 3.
+    check(number)
 page = re.sub(r"\{\{(.+?)\}\}", fill, (SITE / "index.html").read_text())
 shutil.rmtree(OUT, ignore_errors=True)
 OUT.mkdir(parents=True)

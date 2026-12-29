@@ -20,17 +20,20 @@ code { font-family: var(--font-mono); font-size: 0.93em; }
 .links { display: grid; align-content: center; gap: var(--space-4); padding-inline: var(--space-2); text-align: center; }
 .link::after { content: ""; display: block; height: 14px; margin-top: 6px; background: var(--action); clip-path: polygon(0 40%, calc(100% - 14px) 40%, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, calc(100% - 14px) 60%, 0 60%); }
 .link-back::after { transform: scaleX(-1); }
-.spot { justify-self: start; padding: 2px 8px; border-radius: 6px; background: var(--brand-navy); color: #fff; font-weight: 650; }
-.link .spot { display: table; margin: 4px auto 0; }
 .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--space-4) var(--space-6); }
 
-/* Proposal */
+/* Managing keys */
 .parts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5) var(--space-6); }
 .parts > div { display: grid; align-content: start; gap: var(--space-2); padding-top: var(--space-3); border-top: 4px solid var(--brand-green); }
-.results { width: 100%; border-collapse: collapse; }
-.results caption { padding-bottom: var(--space-3); text-align: left; font-weight: 650; }
-.results th, .results td { padding: 10px var(--space-3) 10px 0; border-block: 1px solid var(--line); text-align: left; vertical-align: middle; }
-.results tbody th { font-weight: 400; }
+.parts ul, .enables ul { display: grid; gap: var(--space-3); padding-left: 1.2em; }
+#limits { display: grid; gap: var(--space-3); max-width: var(--measure); margin-inline: max(0px, calc((100% - 1080px) / 2)) auto; }
+#limits a { margin-right: var(--space-3); }
+
+/* What this makes possible */
+.enables { display: grid; gap: var(--space-4); }
+.enables ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--space-4) var(--space-6); padding: 0; list-style: none; }
+.enables li { padding-top: var(--space-3); border-top: 4px solid var(--brand-green); }
+.enables b { display: block; }
 
 /* Questions */
 .question { display: grid; gap: var(--space-4); padding: clamp(var(--space-5), 4vw, var(--space-6)); border-radius: var(--radius-panel); background: var(--ground); }
@@ -51,11 +54,6 @@ code { font-family: var(--font-mono); font-size: 0.93em; }
 .compare > div:last-child, .answers > div:last-child { border-bottom: 1px solid var(--line); }
 dd { flex: none; margin: 0; }
 
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-5); padding: 0; list-style: none; }
-.question .steps li { margin: 0; padding-top: var(--space-3); border-top: 4px solid var(--brand-green); line-height: 1.45; }
-.question .steps li:last-child { border-top-color: var(--line-strong); border-top-style: dashed; }
-.steps b { display: block; }
-
 /* Situations */
 .situation { display: grid; grid-template-columns: 1fr 1.25fr; gap: var(--space-5) var(--space-6); align-items: start; }
 .situation + .situation { margin-top: var(--space-6); }
@@ -75,6 +73,5 @@ footer a { display: inline-block; padding-block: 8px; }
   .link-back::after { transform: scaleY(-1); }
 }
 @media (max-width: 760px) {
-  .columns, .steps, .situation, .parts { grid-template-columns: 1fr; }
-  .results .answer { min-width: 0; white-space: normal; }
+  .columns, .situation, .parts { grid-template-columns: 1fr; }
 }
