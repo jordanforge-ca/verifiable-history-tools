@@ -1,0 +1,27 @@
+{
+  "description": "Neither the DID nor the list changed when the document and its keys did.",
+  "expected": {
+    "changes": "yes",
+    "copyVersion": "3.0",
+    "publisher": "yes",
+    "publisherDid": "did:webvh:QmSG2v8LWo12r7LCeXBtMM2WCkBx27MLVLXgnbGfjtJjDX:publisher.example",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "Two versions and two keys later, with the same DID and list",
+  "warnings": []
+}

@@ -31,7 +31,7 @@ These are optional extra checks:
 | Name | Meaning |
 |---|---|
 | `copyVersion` | The version of this copy. |
-| `confirmedBy` | `address`, `approvers`, or `address, approvers`. |
+| `confirmedBy` | What confirmed it: `address`, `approvers`, `list`, or two of them. |
 | `approvals` | How many approvals of this file count. |
 
 Cases 01 to 18 have no approvers. Cases 19 to 32 have a DID that names 2 of 3.

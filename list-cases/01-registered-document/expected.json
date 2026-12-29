@@ -1,0 +1,30 @@
+{
+  "description": "The DID names the list, and the list names the document. No document key is in the DID.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "publisherDid": "did:webvh:QmSG2v8LWo12r7LCeXBtMM2WCkBx27MLVLXgnbGfjtJjDX:publisher.example",
+    "recordedByList": false,
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A document the DID's list names, on its first day",
+  "warnings": [
+    "signing-time-unconfirmed",
+    "version-not-recorded-by-list"
+  ]
+}

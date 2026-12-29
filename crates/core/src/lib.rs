@@ -11,6 +11,7 @@ pub mod check;
 pub mod did_history;
 pub mod docvh;
 pub mod keys;
+pub mod list;
 pub mod policy;
 pub mod report;
 pub mod time;

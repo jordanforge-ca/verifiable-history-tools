@@ -1,0 +1,26 @@
+{
+  "description": "No document key alone could then have made it.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "recordedByList": true,
+    "savedFiles": "yes",
+    "version": "no",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The list also records the entry for this version",
+  "warnings": []
+}

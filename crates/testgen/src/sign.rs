@@ -138,6 +138,11 @@ impl Log {
         }
     }
 
+    /// The `versionId` of entry `number`.
+    pub fn version_id(&self, number: usize) -> &str {
+        &self.ids[number - 1]
+    }
+
     /// A witness proof file approving the first `count` entries.
     pub async fn witness_file(&self, witness: &Key, count: usize) -> String {
         witness_file(&self.ids[..count], witness).await

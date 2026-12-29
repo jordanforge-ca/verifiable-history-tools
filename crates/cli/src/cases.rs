@@ -8,7 +8,7 @@ use serde_json::Value;
 use vh_core::policy::Policies;
 use vh_core::vhlog::{self, NoExtension};
 
-use crate::{Files, Folder, check_address, media_type_for, now_from, read, want_from};
+use crate::{Files, Folder, check_address, media_type_for, now_from, read, read_list, want_from};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -52,6 +52,8 @@ struct Inputs {
     did_witnesses: Vec<String>,
     #[serde(default)]
     other_histories: Vec<String>,
+    #[serde(default)]
+    lists: Vec<String>,
     date: Option<String>,
     want: Option<String>,
     log_id: Option<String>,
@@ -213,6 +215,11 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
             did_histories: files(&inputs.did_histories)?,
             did_witnesses: files(&inputs.did_witnesses)?,
             other_histories: files(&inputs.other_histories)?,
+            lists: inputs
+                .lists
+                .iter()
+                .map(|name| read_list(&folder.join(name)))
+                .collect::<Result<_, _>>()?,
         };
         let want = want_from(inputs.want.as_deref(), inputs.date.as_deref())?;
         let report = loaded.check(want, inputs.log_id.as_deref(), now, &Policies::default());
@@ -223,6 +230,7 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         }
         actual.insert("copyVersion".into(), json["copy"]["version"].clone());
         actual.insert("publisherDid".into(), json["publisherDid"].clone());
+        actual.insert("recordedByList".into(), json["recordedByList"].clone());
         let warnings = report.warnings.iter().map(|w| w.code.to_string()).collect();
         (actual, warnings)
     };
@@ -238,6 +246,7 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         "approvals",
         "copyVersion",
         "publisherDid",
+        "recordedByList",
         "valid",
         "entries",
         "lastVersionId",
