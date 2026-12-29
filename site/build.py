@@ -21,6 +21,7 @@ SITE = ROOT / "site"
 OUT = ROOT / "target" / "site"
 VH = ROOT / "target" / "debug" / "vh"
 CASES = ROOT / "test-cases"
+ADDRESS_CASES = ROOT / "address-cases"
 REPO = "https://github.com/jordanforge-ca/verifiable-history-tools"
 
 QUESTIONS = [
@@ -45,9 +46,17 @@ DESCRIBED = {
     "35": "yes cant_tell no no yes",
 }
 
+# The same for the proposal's table: is the copy confirmed?
+DESCRIBED_ADDRESS = {
+    "01": "yes",
+    "03": "cant_tell",
+    "09": "cant_tell",
+    "17": "yes",
+}
 
-def folder(number):
-    return next(CASES.glob(f"{number}-*"))
+
+def folder(number, cases=CASES):
+    return next(cases.glob(f"{number}-*"))
 
 
 def check(number):
@@ -67,6 +76,30 @@ def check(number):
     if list(answers.values()) != DESCRIBED[number].split():
         sys.exit(f"case {number}: the page describes other answers than {answers}")
     return answers
+
+
+def check_address(argument):
+    """The address check's answer. "wrong" marks a false copy that is confirmed."""
+    number, _, wrong = argument.partition(" ")
+    case = folder(number, ADDRESS_CASES)
+    inputs = json.loads((case / "expected.json").read_text())["inputs"]
+    known = {"document", "atAddress", "heldDidHistories", "now"}
+    if set(inputs) - known:
+        sys.exit(f"address case {number}: build.py does not know {set(inputs) - known}")
+    command = [VH, "address", case / inputs["document"], "--json", "--now", inputs["now"]]
+    if "atAddress" in inputs:
+        command += ["--at-address", case / inputs["atAddress"]]
+    for name in inputs.get("heldDidHistories", []):
+        command += ["--held-did-history", case / name]
+    run = subprocess.run(command, capture_output=True, text=True, check=True)
+    answer = json.loads(run.stdout)["publisher"]["answer"]
+    if answer != DESCRIBED_ADDRESS[number]:
+        sys.exit(f"address case {number}: the page describes another answer than {answer}")
+    words, look = {
+        "yes": ("Yes, wrongly", "no") if wrong else ("Yes", "yes"),
+        "cant_tell": ("Not confirmed", "cant_tell"),
+    }[answer]
+    return f'<span class="answer answer-{look}">{words}</span>'
 
 
 def chip(answer):
@@ -114,6 +147,8 @@ def fill(match):
         return str(TOTALS[argument])
     if name == "files":
         return f"{REPO}/tree/main/test-cases/{folder(argument).name}"
+    if name == "address":
+        return check_address(argument)
     if name == "publisher":
         return chip(check(argument)["publisher"])
     return {"document": document, "answers": answers, "record": record}[name](argument)

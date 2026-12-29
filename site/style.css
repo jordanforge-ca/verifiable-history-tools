@@ -24,6 +24,14 @@ code { font-family: var(--font-mono); font-size: 0.93em; }
 .link .spot { display: table; margin: 4px auto 0; }
 .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--space-4) var(--space-6); }
 
+/* Proposal */
+.parts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5) var(--space-6); }
+.parts > div { display: grid; align-content: start; gap: var(--space-2); padding-top: var(--space-3); border-top: 4px solid var(--brand-green); }
+.results { width: 100%; border-collapse: collapse; }
+.results caption { padding-bottom: var(--space-3); text-align: left; font-weight: 650; }
+.results th, .results td { padding: 10px var(--space-3) 10px 0; border-block: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.results tbody th { font-weight: 400; }
+
 /* Questions */
 .question { display: grid; gap: var(--space-4); padding: clamp(var(--space-5), 4vw, var(--space-6)); border-radius: var(--radius-panel); background: var(--ground); }
 .question .heading-2 { display: flex; gap: var(--space-3); align-items: baseline; }
@@ -67,5 +75,6 @@ footer a { display: inline-block; padding-block: 8px; }
   .link-back::after { transform: scaleY(-1); }
 }
 @media (max-width: 760px) {
-  .columns, .steps, .situation { grid-template-columns: 1fr; }
+  .columns, .steps, .situation, .parts { grid-template-columns: 1fr; }
+  .results .answer { min-width: 0; white-space: normal; }
 }
