@@ -1,14 +1,18 @@
 # Open and decided questions
 
-Three things no specification settles. One is decided: the DID comes before the
-document. The other two are still open and have provisional rules, so the
-checker can run and the tests can show what follows.
+A document, its verifiable history and a DID already work together: see [what
+works today](README.md#what-works-today). This page covers what the
+specifications leave open when they are joined.
+
+There are three questions. One is decided: the DID comes before the document. The
+other two have provisional rules, so the checker can run and the tests can show
+what follows.
 
 | Question | Status |
 |---|---|
 | 1. How does a document name its DID? | Open. Provisional choice. |
 | 2. Who signs the first entry? | **Decided.** The DID comes first. |
-| 3. A stolen old key that backdates | Open. Provisional behaviour. |
+| 3. When was an entry really signed? | Open. Partly answered by a check at the publisher's address. |
 
 Each has one named rule in
 [`crates/core/src/policy.rs`](crates/core/src/policy.rs).
@@ -89,20 +93,20 @@ an old DID version too.
 | 45 | The DID is created after the first entry | no |
 | 46, 47 | A second DID tries to take over | no |
 
-## Question 3. A stolen old key that backdates
+## Question 3. When was an entry really signed?
 
-**A wrong "yes" here is not acceptable.** From saved files alone, no fix has been
-chosen. The two sections after this one are a partial answer: [check at the
-publisher's address](#checking-at-the-publishers-address), with [approvers named
-in the DID](#approvers-named-in-the-did) as an optional extra.
+Every date in these histories is the signer's own claim. That is enough while
+keys are well looked after. It matters when a key is replaced and the old one is
+later stolen: the thief can sign an entry and give it an earlier date.
 
-A key is replaced. Later someone steals the old one. They sign an entry and
-date it to when the key was still listed. The dates are only the signer's own
-claims.
+**There are two partial answers, both built here:** [check at the publisher's
+address](#checking-at-the-publishers-address), and, as an optional extra,
+[approvers named in the DID](#approvers-named-in-the-did).
 
-**Provisional behaviour:** answer from the signatures, and warn that the
-checker cannot confirm when the entry was signed. **The warning does not solve
-it.** These cases are OPEN:
+**From saved files alone it is still open.** The checker answers from the
+signatures and warns that it cannot confirm when the entry was signed. A wrong
+"yes" is not acceptable, and **a warning does not solve it**, so these cases are
+OPEN:
 
 | Case | What happens | Checker says | Right answer |
 |---|---|---|---|
@@ -147,25 +151,29 @@ changing how the checker is called. A backdating rule gets to read it.
 
 ## Checking at the publisher's address
 
-`vh address` is one partial answer to question 3. The DID gives the publisher's
-address, and the tool asks whether that address holds this exact file. The steps
-are in the [README](README.md#check-at-the-publishers-address).
+The DID gives the publisher's address. `vh address` asks whether that address
+holds this exact file. The steps are in the
+[README](README.md#check-at-the-publishers-address).
 
-| What the thief has | A false copy is confirmed? | [Case](address-cases) |
-|---|---|---|
-| No key | no | 05 |
-| A stolen old key | no | 06, 07, 08 |
-| The signing key in use now | no | 09 |
-| The website, but no key | no | 11 |
-| The website **and** a signing key | **yes. Not solved without approvers.** | 17 |
+Case numbers here and in the next section are in [address-cases](address-cases).
 
-So a publisher should keep its signing key off its web server.
+**What it adds:**
+
+- It confirms that the publisher's own address holds the file (case 01).
+- It shows whether a newer version is there (case 02).
+- A signing key alone, old or in use now, can't pass off a false copy (cases 06
+  to 10).
+- Breaking into the website without a signing key doesn't work either (case 11).
 
 **What it costs:** without approvers, a genuine copy is not confirmed when the
 address can't be reached (case 03).
 
-**Also not solved:** a website that is broken into can serve old files. An old
-version then looks like the newest (case 18).
+**Its limits:**
+
+- Someone who has the website **and** a signing key can pass off a false copy
+  (case 17, OPEN). Keep signing keys off the web server, or name approvers.
+- A website that is broken into can serve old files. An old version then looks
+  like the newest (case 18, OPEN).
 
 **The history's address (provisional).** The document's text can hold a line
 starting `History address: `. It must be under the address the DID gives, or the
@@ -208,25 +216,29 @@ Log's own `witness` parameter. Each `id` is the hash of an approver's key.
 - If the DID names no approvers, nothing changes.
 - If the approvers can't be read, nothing is confirmed (case 32).
 
-| What happens | A false copy is confirmed? | [Case](address-cases) |
-|---|---|---|
-| The website and a signing key are taken | no | 22 |
-| One approver's key is taken too, and used twice | no | 23 |
-| The approvals are from keys the DID doesn't name | no | 24 |
-| Two approvers' keys are taken too | **yes. Not solved.** | 25 |
-| Two replaced approvers' keys are taken | no | 26 |
-| The same, and an old DID history hides the change | **yes. Not solved.** | 27 |
-| The false version is dated before the DID named approvers | no | 30 |
-| The same, and an old DID history hides the approvers | **yes. Not solved.** | 31 |
+**What it adds:**
 
-So a DID should name its approvers from its very first entry. Case 31 is then
-not possible.
+- A saved copy can be confirmed for as long as its files are kept, with no
+  website (case 20).
+- No single key can publish a version. Taking the website and a signing key is
+  not enough (case 22), nor is one approver's key as well (case 23).
+- Approvers can be replaced. Their old keys stop counting (case 26).
+- Approvers can be added later. The rule then covers every version, whatever its
+  date (case 30).
 
 **What it costs:**
 
 - A genuine new version is not confirmed until enough approvers sign (case 21).
 - After approvers are replaced, the new ones must approve the newest version of
   each document (cases 28 and 29).
+
+**Its limits:**
+
+- Someone with the website, a signing key and enough approvers' keys can pass off
+  a false copy (case 25, OPEN).
+- An old DID history can hide that approvers were replaced (case 27, OPEN), or
+  that the DID names any (case 31, OPEN). A DID that names its approvers in its
+  very first entry is not open to the second.
 
 **`vh check` does not use this rule.** It answers from the signing key, and warns
 with `approvers-not-checked` when the DID names approvers.
