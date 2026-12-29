@@ -78,8 +78,9 @@ an old DID version too.
 
 - A publisher who starts a history with an unlisted key cannot repair it. They
   must start a new history, with a new identifier.
-- VH Log never lets the first key sign again. So a publisher's DID must list at
-  least two keys before the history starts: the first, and the next.
+- Only the first entry's key must be listed before the history starts. VH Log
+  never lets that key sign again, so later entries need other keys. The DID must
+  list each one by the time it signs, and can add it later (case 01).
 - If the DID history needed to check the first key is missing, the answer is
   "can't tell". The same goes for a DID history that ends before the first entry
   and never lists the key (case 49).
