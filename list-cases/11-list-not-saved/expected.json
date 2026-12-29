@@ -1,0 +1,23 @@
+{
+  "description": "The cost of a list: readers must keep one more file.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "no",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The DID names a list, but it was not saved with the copy",
+  "warnings": []
+}

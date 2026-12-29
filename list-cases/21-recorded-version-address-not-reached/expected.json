@@ -1,0 +1,17 @@
+{
+  "description": "The list confirms it. The address is not needed.",
+  "expected": {
+    "confirmedBy": "list",
+    "newest": "no",
+    "publisher": "yes"
+  },
+  "inputs": {
+    "document": "document.md",
+    "held": "carried",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "A saved copy of a version the list records, and the address was not reached",
+  "warnings": []
+}

@@ -15,6 +15,9 @@
 //! must have approved this version. Their signatures can be saved with a copy,
 //! so with approvers the address need not be reached.
 //!
+//! A DID may name a signed list of its documents instead of their keys. If that
+//! list records this version, that confirms it too, without the address.
+//!
 //! This library opens no connections, so the caller does the fetching.
 
 use didwebvh_rs::{host_policy::HostPolicy, url::WebVHURL};
@@ -85,6 +88,8 @@ pub struct AddressReport {
 pub enum ConfirmedBy {
     Address,
     Approvers,
+    /// The DID's list records this version.
+    List,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -200,26 +205,29 @@ fn fill(
     };
 
     let found = match (at_address, &rule, approved) {
-        // The DID names no approvers: the address decides.
-        (at_address, None, _) => {
-            let found = at_address?;
-            if found.answer() == Answer::Yes {
-                report.confirmed_by.push(ConfirmedBy::Address);
+        // The DID names no approvers: the address decides, or its list does.
+        (Ok(found), None, _) if found.answer() == Answer::Yes => {
+            report.confirmed_by.push(ConfirmedBy::Address);
+            if found.0.recorded_by_list {
+                report.confirmed_by.push(ConfirmedBy::List);
             }
             found
         }
+        (at_address, None, _) => match reader.recorded_by_list() {
+            Some(found) => {
+                report.confirmed_by.push(ConfirmedBy::List);
+                not_shown_newest(found)
+            }
+            None => at_address?,
+        },
         // Approved, and at the address too: the address says what is newest.
         (Ok(found), Some(_), Some(_)) if found.answer() == Answer::Yes => {
             report.confirmed_by = vec![ConfirmedBy::Address, ConfirmedBy::Approvers];
             found
         }
-        (_, Some(_), Some(mut found)) => {
+        (_, Some(_), Some(found)) => {
             report.confirmed_by.push(ConfirmedBy::Approvers);
-            if found.0.questions.version.answer != Answer::No {
-                found.0.questions.version =
-                    Finding::cant_tell("the publisher's address does not confirm that");
-            }
-            found
+            not_shown_newest(found)
         }
         // Not enough approvals. A "no" from the address still stands.
         (Ok(found), Some(_), None) if found.answer() == Answer::No => found,
@@ -240,7 +248,14 @@ fn fill(
         report.publisher = found.0.questions.publisher;
         return Ok(());
     }
+    let listed = found.0.document_list.is_some();
     report.publisher = Finding::yes(match report.confirmed_by[..] {
+        [ConfirmedBy::List] | [ConfirmedBy::Address, ConfirmedBy::List] => format!(
+            "the list that {did} names records this version. This does not cover a thief who has the list's keys"
+        ),
+        [ConfirmedBy::Address] if listed => format!(
+            "the address of {did} holds this file, and its list names this document. This does not cover a thief who controls that website and a document signing key"
+        ),
         [ConfirmedBy::Address] => format!(
             "the address of {did} holds this file, and the DID listed the signing key. This does not cover a thief who controls that website and a signing key"
         ),
@@ -258,6 +273,15 @@ fn fill(
     };
     report.copy_version = found.0.copy.map(|copy| copy.version);
     Ok(())
+}
+
+/// Confirmed without the address, so a "yes" to "newest" is not known.
+fn not_shown_newest(mut found: Found) -> Found {
+    if found.0.questions.version.answer != Answer::No {
+        found.0.questions.version =
+            Finding::cant_tell("the publisher's address does not confirm that");
+    }
+    found
 }
 
 /// The checker's report on one history. The publisher is "yes" or "no".
@@ -344,6 +368,7 @@ impl<'a> Reader<'a> {
                 history_witness,
                 did_histories: self.did_histories.clone(),
                 did_witnesses: self.did_witnesses.clone(),
+                lists: self.histories().copied().collect(),
                 want: Want::Latest,
                 log_id: None,
                 now: self.input.now,
@@ -389,16 +414,30 @@ impl<'a> Reader<'a> {
         self.check(history, *witness)
     }
 
+    /// Every history file, from the address or saved. The DID's list may be
+    /// among them.
+    fn histories(&self) -> impl Iterator<Item = &(&'a [u8], Option<&'a [u8]>)> {
+        let sources = self.input.at_address.iter().chain(&self.input.held);
+        sources.flat_map(|s| &s.histories)
+    }
+
+    /// The checker's report on a copy whose version the DID's list records.
+    fn recorded_by_list(&self) -> Option<Found> {
+        self.histories()
+            .filter(|(history, witness)| self.records_it(history, *witness).is_some())
+            .filter_map(|(history, witness)| self.check(history, *witness).ok())
+            .find(|found| found.0.recorded_by_list)
+    }
+
     /// The most approvals any history gives this file, and the checker's report
     /// on that history if they are enough.
     fn approved(&self, rule: &WitnessRule) -> (u64, Option<Found>) {
-        let sources = || self.input.at_address.iter().chain(&self.input.held);
-        let files: Vec<&[u8]> = sources()
-            .flat_map(|s| &s.histories)
+        let files: Vec<&[u8]> = self
+            .histories()
             .filter_map(|(_, approvals)| *approvals)
             .collect();
         let mut most = 0;
-        for (history, witness) in sources().flat_map(|s| &s.histories) {
+        for (history, witness) in self.histories() {
             let Some((log, index)) = self.records_it(history, *witness) else {
                 continue;
             };

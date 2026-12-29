@@ -1,0 +1,26 @@
+{
+  "description": "It still counts, because its history holds the recorded entry.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "recordedByList": false,
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A version made after the entry the list records",
+  "warnings": []
+}

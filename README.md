@@ -19,6 +19,22 @@ charter or a government program profile.
 
 **This is an experiment. Do not rely on it for real decisions.**
 
+## Two levels
+
+Start with the base. Add the list when you need it.
+
+| | The base | With a signed list |
+|---|---|---|
+| **Suits** | One document, or a few | Many documents, and teams that share the work |
+| **How the DID points to a document** | It lists the keys that sign it | It names one list, once. The list names each document |
+| **A new document** | May need a new key in the DID | One new list entry. The DID doesn't change |
+| **A new version with a new key** | The DID must list the key | Neither the DID nor the list changes |
+| **Which documents count** | Any signed with a key the DID lists | Only those on the list |
+| **Files to keep with a copy** | Two histories | Two histories and the list |
+
+The checker follows what the DID says. If the DID names a list, the list decides.
+If it names none, its keys decide.
+
 ## What works today
 
 | You can check | Try it |
@@ -31,6 +47,9 @@ charter or a government program profile.
 | Genuine old versions stay valid after keys are replaced | cases 02, 03 |
 | A copy is the newest at the publisher's own address | address case 01 |
 | Approvers named by the publisher have approved it (optional) | address cases 19, 20 |
+| It is on the publisher's signed list (optional) | list cases 01, 04 |
+| New versions and keys, with no change to the DID or the list | list cases 02, 03 |
+| A stolen key is shut out once the list records a good entry | list cases 17, 24 |
 
 It works with post-quantum signatures (ML-DSA) and with Ed25519. The checker is
 written in Rust, never uses the network, and also builds for WebAssembly.
@@ -45,8 +64,12 @@ cargo run -p vh -- test
 
 It prints every case with the expected and the actual answer. A case that is
 not solved says **OPEN**. It never counts as passing. Of the 51 cases, 48 pass
-and 3 are open. For the cases at the publisher's address, add `address-cases`:
-31 of 36 pass and 5 are open.
+and 3 are open. Two more folders run the same way:
+
+```sh
+cargo run -p vh -- test address-cases   # 36 cases: 31 pass, 5 are open
+cargo run -p vh -- test list-cases      # 26 cases: 22 pass, 4 are open
+```
 
 ## The five questions
 
@@ -66,7 +89,8 @@ that nothing newer exists.
 
 Put these files in one folder: the document, `doc.jsonl` (its history) and
 `did.jsonl` (the DID history). Add `doc-witness.json` and `did-witness.json` if
-approvals are used. Then:
+approvals are used. If the DID names a list, add `list.jsonl` and
+`list-witness.json` too. Then:
 
 ```sh
 cargo run -p vh -- check path/to/document.md
@@ -91,7 +115,6 @@ publisher's own address hold this file?
 ```sh
 cargo run -p vh -- address path/to/document.md     # shows which DID and address
 cargo run -p vh -- address path/to/document.md --at-address path/to/fetched
-cargo run -p vh -- test address-cases
 ```
 
 This confirms the file and shows whether it is the newest version there. See
@@ -115,10 +138,25 @@ cargo run -p vh -- address path/to/document.md --held path/to/saved
 DID names no approvers, nothing changes. See [how a DID names
 them](OPEN-QUESTIONS.md#approvers-named-in-the-did).
 
+## Use a signed list
+
+A list is a history of its own, with its own keys. It names each document by its
+permanent ID, which is fixed by the document's first entry. Every later key
+follows from that entry, so the list doesn't change when a document or its keys
+do.
+
+- **It can need an approver.** Then nobody can add a document alone.
+- **It can record a good entry of a document's history.** Do this when a key may
+  be stolen. Any copy without that entry is then refused.
+- **A version it records needs no website.** `vh address` can confirm a saved copy
+  of it.
+
+See [how a DID names its list](OPEN-QUESTIONS.md#a-signed-list-of-documents).
+
 ## The rules for the first entry
 
-This is decided: the DID comes before the document. It must already list the key
-that signs the history's first entry. No later entry can take over a history
+This is decided: the DID comes before the document. Without a list, the DID must
+already list the key that signs the history's first entry. No later entry can take over a history
 started with an unlisted key. "First" goes by the signers' own claimed dates.
 
 Two more rules are provisional. The first entry fixes the publisher, so a later
@@ -140,9 +178,10 @@ These specifications already help:
   documents.
 - **Others can be required to approve.** Witnesses approve changes to the DID.
 
-This repository tests two more: the [check at the publisher's
-address](#check-at-the-publishers-address), and [optional
-approvers](#approvers-if-the-publisher-wants-them) for documents.
+This repository tests three more: the [check at the publisher's
+address](#check-at-the-publishers-address), [optional
+approvers](#approvers-if-the-publisher-wants-them) for documents, and a [signed
+list](#use-a-signed-list).
 
 ## Known limits
 
@@ -151,10 +190,13 @@ because dates are the signer's own claims. The address check stops that, unless
 the website is broken into too. Approvers stop that as well, unless enough of
 their keys are also stolen.
 
-An old copy of the DID's history can hide that keys or approvers were replaced. A
-website that is broken into can show an old version as the newest.
+A signed list stops it once the list records a good entry. Until then, a stolen
+document key can still make a false version of a document on the list.
 
-Eight test cases cover these limits. They are marked OPEN, because the checker
+An old copy of the DID's history or the list can hide what was replaced or
+recorded. A website that is broken into can show an old version as the newest.
+
+Twelve test cases cover these limits. They are marked OPEN, because the checker
 gives the wrong answer.
 [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) has each case, and the other choices no
 specification settles yet, such as how a document names its DID.
@@ -197,6 +239,7 @@ did:webvh 1.0 DIDs work.
 | `crates/testgen` | A small signer that writes the test files. |
 | `test-cases` | One folder per case. Format: [test-cases/README.md](test-cases/README.md). |
 | `address-cases` | The same, for the check at the publisher's address, with and without approvers. |
+| `list-cases` | The same, for a DID that names a signed list. |
 | `site` | The web page: the goal, the open questions and a few cases. |
 
 DID history is checked by `didwebvh-rs`. Signatures are checked by
@@ -215,7 +258,7 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo check -p vh-core --target wasm32-unknown-unknown
-cargo run -p vh-testgen   # rewrites test-cases/ and address-cases/ (not the VH Log example)
+cargo run -p vh-testgen   # rewrites the three case folders (not the VH Log example)
 ```
 
 Rewriting the test files changes their signatures. The expected answers stay

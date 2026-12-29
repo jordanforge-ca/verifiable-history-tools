@@ -1,0 +1,28 @@
+{
+  "description": "Not solved. Without the list, any key the DID lists may publish. A DID that names its list before it lists other keys is not open to this.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "cant_tell",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "openQuestion": "a signed list of documents",
+  "status": "open",
+  "title": "An old DID history from before the list, and another key it lists",
+  "warnings": [
+    "did-history-ends-before-entry"
+  ]
+}

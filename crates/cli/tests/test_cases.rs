@@ -26,3 +26,8 @@ fn every_test_case_gives_its_expected_answer() {
 fn every_address_case_gives_its_expected_answer() {
     run("address-cases");
 }
+
+#[test]
+fn every_list_case_gives_its_expected_answer() {
+    run("list-cases");
+}

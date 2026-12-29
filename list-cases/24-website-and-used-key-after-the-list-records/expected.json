@@ -1,0 +1,16 @@
+{
+  "description": "The history served there lacks the entry the list records.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "no"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The website and a used key are taken, after the list records a good entry",
+  "warnings": []
+}

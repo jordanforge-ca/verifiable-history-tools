@@ -1,0 +1,16 @@
+{
+  "description": "The new entry has no approval, so it does not count. This is VH Log's own rule.",
+  "expected": {
+    "newest": "cant_tell",
+    "publisher": "cant_tell"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The same, and the document's own history needs an approver",
+  "warnings": []
+}

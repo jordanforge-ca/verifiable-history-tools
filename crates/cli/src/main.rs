@@ -65,6 +65,11 @@ struct CheckArgs {
     /// DID witness proofs. May be repeated. Default: did-witness.json.
     #[arg(long)]
     did_witness: Vec<PathBuf>,
+    /// The DID's signed list of documents, if the DID names one. May be
+    /// repeated. Default: list.jsonl beside the file. Approvals are read from
+    /// NAME-witness.json beside each one.
+    #[arg(long)]
+    list: Vec<PathBuf>,
     /// Another saved copy of the history, to look for forks. May be repeated.
     #[arg(long)]
     other_history: Vec<PathBuf>,
@@ -96,13 +101,15 @@ struct AddressArgs {
     /// The copy to check. Its text names its DID and its history.
     file: PathBuf,
     /// Folder holding what was just fetched from the publisher's address:
-    /// did.jsonl, and one or more document histories (NAME.jsonl), each with
+    /// did.jsonl, the DID's list if it names one, and one or more document
+    /// histories (NAME.jsonl), each with
     /// its approvals (NAME-witness.json) if it has any. Leave it out if the
     /// address could not be reached.
     #[arg(long)]
     at_address: Option<PathBuf>,
     /// Folder holding files you already have, named the same way. They count
-    /// only if the DID names approvers and enough of them approved. A DID
+    /// only if the DID names approvers and enough of them approved, or if the
+    /// DID's list records this version. A DID
     /// history here can also show that the one at the address is out of date.
     #[arg(long)]
     held: Option<PathBuf>,
@@ -131,6 +138,8 @@ pub struct Files {
     pub history_witness: Option<Vec<u8>>,
     pub did_histories: Vec<Vec<u8>>,
     pub did_witnesses: Vec<Vec<u8>>,
+    /// Copies of the DID's list, each with its approvals if it has any.
+    pub lists: Vec<(Vec<u8>, Option<Vec<u8>>)>,
     pub other_histories: Vec<Vec<u8>>,
 }
 
@@ -150,6 +159,11 @@ impl Files {
                 history_witness: self.history_witness.as_deref(),
                 did_histories: self.did_histories.iter().map(Vec::as_slice).collect(),
                 did_witnesses: self.did_witnesses.iter().map(Vec::as_slice).collect(),
+                lists: self
+                    .lists
+                    .iter()
+                    .map(|(list, approvals)| (list.as_slice(), approvals.as_deref()))
+                    .collect(),
                 want,
                 log_id,
                 now,
@@ -238,6 +252,14 @@ pub fn read(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))
 }
 
+/// A list of documents, with its approvals from NAME-witness.json if there.
+pub fn read_list(path: &Path) -> Result<(Vec<u8>, Option<Vec<u8>>), String> {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let approvals = path.with_file_name(format!("{stem}-witness.json"));
+    let approvals = approvals.exists().then(|| read(&approvals)).transpose()?;
+    Ok((read(path)?, approvals))
+}
+
 pub fn media_type_for(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()) {
         Some("md" | "markdown") => "text/markdown",
@@ -295,6 +317,10 @@ fn run_check(args: CheckArgs) -> Result<(), String> {
             .transpose()?,
         did_histories: read_all(&or_beside(args.did_history.clone(), "did.jsonl"))?,
         did_witnesses: read_all(&or_beside(args.did_witness.clone(), "did-witness.json"))?,
+        lists: or_beside(args.list.clone(), "list.jsonl")
+            .iter()
+            .map(|path| read_list(path))
+            .collect::<Result<_, _>>()?,
         other_histories: read_all(&args.other_history)?,
     };
     let mut policies = Policies::default();
@@ -408,16 +434,21 @@ fn print_report(report: &Report) {
     if let Some(did) = &report.publisher_did {
         println!("Publisher DID: {did}");
     }
+    if let Some(list) = &report.document_list {
+        println!("Its list of documents: {list}");
+    }
     if !report.changes.is_empty() {
         println!("\nChanges, by the history's own dates:");
         for change in &report.changes {
             let did = change.did.as_deref().unwrap_or("(no DID named)");
             println!("  {}. {}  {}", change.log_entry, change.time, change.what);
             println!("     signed for {did}");
-            println!(
-                "     key listed by that DID then: {}",
-                change.did_listed_key
-            );
+            let link = if report.document_list.is_some() {
+                "document on that DID's list"
+            } else {
+                "key listed by that DID then"
+            };
+            println!("     {link}: {}", change.did_listed_key);
         }
     }
     print_warnings(&report.warnings);

@@ -4,18 +4,20 @@ A document, its verifiable history and a DID already work together: see [what
 works today](README.md#what-works-today). This page covers what the
 specifications leave open when they are joined.
 
-There are three questions. One is decided: the DID comes before the document. The
-other two have provisional rules, so the checker can run and the tests can show
-what follows.
+There are four questions. One is decided: the DID comes before the document. The
+others have provisional rules, so the checker can run and the tests can show what
+follows.
 
 | Question | Status |
 |---|---|
 | 1. How does a document name its DID? | Open. Provisional choice. |
 | 2. Who signs the first entry? | **Decided.** The DID comes first. |
 | 3. When was an entry really signed? | Open. Partly answered by a check at the publisher's address. |
+| 4. How does a DID say which documents are its own? | Open. Two levels are built: its keys, or a signed list. |
 
-Each has one named rule in
-[`crates/core/src/policy.rs`](crates/core/src/policy.rs).
+The first three each have one named rule in
+[`crates/core/src/policy.rs`](crates/core/src/policy.rs). The fourth is in
+[`crates/core/src/list.rs`](crates/core/src/list.rs).
 
 ## Question 1. How does a document name its DID?
 
@@ -52,7 +54,7 @@ histories still work.
 **Decided.** The DID comes before the document, so the link holds from the
 first entry. A document that existed first would have an uncertain origin.
 
-**The rule:**
+**The rule, for a DID that names no list:**
 
 - The DID must exist first.
 - It must already list, under `assertionMethod`, the key that signs the
@@ -64,6 +66,10 @@ first entry. A document that existed first would have an uncertain origin.
   the key to the DID afterwards does not help. A second DID cannot adopt it.
 
 The rule is `first_key_listed_before_history`.
+
+**For a DID that names a list,** the DID must still exist first (list case 14).
+Its keys don't matter. The list names the document instead: see [a signed list of
+documents](#a-signed-list-of-documents).
 
 **Dates are still the signer's own claims.** "Before" is checked against
 claimed dates only. It does not show what really happened first. See
@@ -78,8 +84,9 @@ an old DID version too.
 
 - A publisher who starts a history with an unlisted key cannot repair it. They
   must start a new history, with a new identifier.
-- VH Log never lets the first key sign again. So a publisher's DID must list at
-  least two keys before the history starts: the first, and the next.
+- Only the first entry's key must be listed before the history starts. VH Log
+  never lets that key sign again, so later entries need other keys. The DID must
+  list each one by the time it signs, and can add it later (case 01).
 - If the DID history needed to check the first key is missing, the answer is
   "can't tell". The same goes for a DID history that ends before the first entry
   and never lists the key (case 49).
@@ -99,9 +106,10 @@ Every date in these histories is the signer's own claim. That is enough while
 keys are well looked after. It matters when a key is replaced and the old one is
 later stolen: the thief can sign an entry and give it an earlier date.
 
-**There are two partial answers, both built here:** [check at the publisher's
-address](#checking-at-the-publishers-address), and, as an optional extra,
-[approvers named in the DID](#approvers-named-in-the-did).
+**There are three partial answers, all built here:** [check at the publisher's
+address](#checking-at-the-publishers-address), and, as optional extras,
+[approvers named in the DID](#approvers-named-in-the-did) and [a signed list of
+documents](#a-signed-list-of-documents).
 
 **From saved files alone it is still open.** The checker answers from the
 signatures and warns that it cannot confirm when the entry was signed. A wrong
@@ -140,7 +148,6 @@ So it is not the default.
 existed, from someone other than the signer:
 
 - a timestamp from a trusted time service, or a public log;
-- a separate signed list of documents, kept up to date by the publisher;
 - a DID history entry that records the document history's latest `versionId`;
 - witnesses on the document history who check dates, or a watcher that keeps
   copies.
@@ -243,9 +250,97 @@ Log's own `witness` parameter. Each `id` is the hash of an approver's key.
 **`vh check` does not use this rule.** It answers from the signing key, and warns
 with `approvers-not-checked` when the DID names approvers.
 
+## A signed list of documents
+
+**Question 4. How does a DID say which documents are its own?**
+
+In the base, any key under `assertionMethod` can publish a document. That is
+simple, and enough for one document. It has two costs as documents grow in number.
+A key listed for some other purpose can publish too, and each new document key
+needs a change to the DID.
+
+The second level is a signed list. **The names and the rule are made up here.** No
+change is needed to DID Core, did:webvh or VH Log.
+
+The DID names one list, by its permanent ID:
+
+```json
+{
+  "id": "#documents",
+  "type": "DocumentList",
+  "serviceEndpoint": "https://publisher.example/list.jsonl",
+  "list": "doc-vh:Qm…"
+}
+```
+
+The list is a `doc-vh` history. Its entries name documents by their permanent IDs:
+
+```json
+{ "records": [{ "log": "doc-vh:Qm…" }] }
+```
+
+When a key may be stolen, a new entry also records the last good entry of that
+document's history:
+
+```json
+{ "records": [{ "log": "doc-vh:Qm…", "includes": "3-Qm…" }] }
+```
+
+**The rule:**
+
+- If the newest DID version names a list, a document counts only if the list names
+  it. The document's keys need not be in the DID.
+- The document's first entry must still name the DID, and the DID must exist first.
+- A copy of a document's history must hold every entry the list records for it.
+- If the list is missing, broken, or was forked, the answer is "can't tell". The
+  checker never falls back to the DID's keys.
+- If the DID names no list, nothing changes.
+
+Case numbers here are in [list-cases](list-cases).
+
+**What it adds:**
+
+- New versions and new keys need no change to the DID or the list (cases 02 and
+  03). The next key stays hidden until it signs.
+- Another key in the DID can't publish a document (case 08).
+- An approver can be required for every change to the list. An entry without the
+  approval does not count (case 10). This is VH Log's own `witness` rule.
+- Recording a good entry shuts out a stolen used key (cases 17 and 24).
+- A saved copy of a recorded version is confirmed without the website (case 21).
+
+**What it costs:**
+
+- Readers must keep one more file (case 11).
+- A document that isn't on the list gets "can't tell", not "no". It may only be
+  missing from an old copy of the list (case 09).
+- After the list records an entry, an older saved history is not enough (case 07).
+- A publisher that adopts a list must put its earlier documents on it.
+
+**Its limits:**
+
+- A stolen used key can rewrite the version it once signed, until the list records
+  a good entry (case 16, OPEN). An old copy of the list hides that record (case 18,
+  OPEN).
+- A thief with the website and a document's next, unseen key can add a version
+  (case 25, OPEN). A document whose own history needs an approver is not open to
+  this (case 26).
+- An old DID history from before the list was named hides the list (case 19,
+  OPEN). A DID that names its list before it lists other keys is not open to this.
+- Not tested: theft of the list's own keys, replacing a list, and using a list
+  together with [approvers named in the DID](#approvers-named-in-the-did).
+
+**Still open:**
+
+- Should there be a middle step, where the DID names one document's ID directly?
+  Another listed key could not publish then, with no extra file. The DID would
+  change for each new document. The checker does not support this.
+- Which specification should define the service type, the list and the rule?
+- How should a document be marked as withdrawn, or handed to another DID?
+
 # When the DID history given is out of date
 
-This is not an open question. It is how the checker answers, and what it costs.
+This is not an open question. It is how the checker answers for a DID that names no
+list, and what it costs.
 
 A saved DID history may stop before the document entry it is used to check. If
 it does not list the signing key, the answer depends
