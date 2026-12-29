@@ -2,6 +2,7 @@
 """Builds the web page from the test cases, using the checker's real answers.
 
     cargo build -p vh --locked
+    npm ci --prefix specification && npm run render --prefix specification
     python3 site/build.py          # writes target/site
 
 The words are in index.html. Each {{...}} is filled in here. The build stops if
@@ -19,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 OUT = ROOT / "target" / "site"
+SPECIFICATION = ROOT / "specification" / "next"
 VH = ROOT / "target" / "debug" / "vh"
 CASES = ROOT / "test-cases"
 ADDRESS_CASES = ROOT / "address-cases"
@@ -223,6 +225,8 @@ def fill(match):
     return parts[name](argument)
 
 
+if not (SPECIFICATION / "index.html").exists():
+    sys.exit("Render the specification first: npm run render --prefix specification")
 TOTALS = totals()
 for number in DESCRIBED_ADDRESS:
     check_address(number)
@@ -234,6 +238,7 @@ page = re.sub(r"\{\{(.+?)\}\}", fill, (SITE / "index.html").read_text())
 shutil.rmtree(OUT, ignore_errors=True)
 OUT.mkdir(parents=True)
 shutil.copytree(SITE / "assets", OUT / "assets")
+shutil.copytree(SPECIFICATION, OUT / "specification")
 for name in ("style.css", "page.js"):
     shutil.copy(SITE / name, OUT)
 (OUT / "index.html").write_text(page)

@@ -1,4 +1,6 @@
 /target
 .DS_Store
+/specification/node_modules
+/specification/next
 **/*.rs.bk
 # Keep Cargo.lock committed.
