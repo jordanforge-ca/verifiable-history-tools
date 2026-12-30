@@ -102,9 +102,9 @@ enum Setup {
     ListFirst,
     /// The publisher started without a list, so the DID listed a key first.
     MovedUp,
-    /// The list needs no approver, which is against the rules.
-    NoApprover,
-    /// The list's approver also signs the list, which is against the rules.
+    /// The list needs no endorser, which is against the rules.
+    NoEndorser,
+    /// The list's endorser also signs the list, which is against the rules.
     SelfApproved,
     /// The DID also names approvers for its documents.
     ApproversInDid,
@@ -138,7 +138,7 @@ async fn publisher(setup: Setup) -> Publisher {
         listing(&from, json!([])),
         &[&list_key(1)],
         match setup {
-            Setup::NoApprover => json!({}),
+            Setup::NoEndorser => json!({}),
             _ => needs_approver(&approver),
         },
         &list_key(0),
@@ -491,8 +491,8 @@ async fn not_registered(p: &Publisher) -> Vec<Case> {
             p.check(
                 [
                     "10-list-entry-not-approved",
-                    "The list entries that name documents lack the approver's signature",
-                    "The list needs its approver from its first entry, so an unapproved entry does not count.",
+                    "The list entries that name documents lack the endorser's signature",
+                    "The list needs its endorser from its first entry, so an entry without that signature does not count.",
                 ],
                 &p.widget.v3,
                 &p.widget.log,
@@ -980,7 +980,7 @@ async fn checkpoints_and_endings(p: &Publisher) -> Vec<Case> {
 
 /// How a DID and its list are set up, and what that prevents.
 async fn setups(p: &Publisher) -> Vec<Case> {
-    // A used list key names a false document. The approver never saw it.
+    // A used list key names a false document. The endorser never saw it.
     let false_document = document(&p.cites[1], 50, json!({})).await;
     let mut forged = p.list.first_entries(2);
     let name = format!("doc-vh:{}", false_document.log.scid);
@@ -995,9 +995,9 @@ async fn setups(p: &Publisher) -> Vec<Case> {
     let mut stolen = p
         .check(
             [
-                "34-stolen-list-key-without-the-approver",
+                "34-stolen-list-key-without-the-endorser",
                 "A stolen list key that was already used names a false document",
-                "The approver did not approve that entry, so it does not count.",
+                "The endorser did not sign that entry, so it does not count.",
             ],
             &false_document.v3,
             &false_document.log,
@@ -1025,10 +1025,10 @@ async fn setups(p: &Publisher) -> Vec<Case> {
     let mut cases = vec![stolen, old_did];
     for (setup, names, five) in [
         (
-            Setup::NoApprover,
+            Setup::NoEndorser,
             [
-                "36-list-without-an-approver",
-                "A list that needs no approver",
+                "36-list-without-an-endorser",
+                "A list that needs no endorser",
                 "One stolen list key could then name any document, so such a list is refused.",
             ],
             "y???n",
@@ -1036,8 +1036,8 @@ async fn setups(p: &Publisher) -> Vec<Case> {
         (
             Setup::SelfApproved,
             [
-                "37-list-approver-also-signs-the-list",
-                "A list whose approver's key also signs the list",
+                "37-list-endorser-also-signs-the-list",
+                "A list whose endorser's key also signs the list",
                 "One key would then do both jobs. The checker sees only keys. Who holds them is the organization's policy.",
             ],
             "y???n",
@@ -1056,7 +1056,7 @@ async fn setups(p: &Publisher) -> Vec<Case> {
             [
                 "38-approvers-in-the-did-and-a-list",
                 "A DID that names a list, and approvers for its documents too",
-                "With a list, only the list's own approver counts. The others are not used, and the reader is told.",
+                "With a list, only the list's endorser counts. The others are not used, and the reader is told.",
             ],
             &q.widget.v3,
             &q.widget.log,

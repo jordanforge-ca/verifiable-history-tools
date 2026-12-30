@@ -14,7 +14,7 @@ publisher's address. Their format is in
 |---|---|
 | `did.jsonl` | The DID history. Its second entry names the list, and its third lists a key for something else. In cases 19 and 39 the key was there first. |
 | `list.jsonl` | The list: a `list-vh` history whose entries name documents. |
-| `list-witness.json` | The approvals the list needs. |
+| `list-witness.json` | The endorsers' signatures. |
 | `doc.jsonl` | The document history. None of its keys is in the DID. |
 
 | Cases | What they cover |
@@ -24,6 +24,6 @@ publisher's address. Their format is in
 | 15 to 19 | Stolen document keys, and old copies |
 | 20 to 26 | The check at the publisher's address |
 | 27 to 33 | A second checkpoint, withdrawn documents, and lists that end |
-| 34 to 39 | The approver, and the order in which the DID names its list |
+| 34 to 39 | The endorser, and the order in which the DID names its list |
 
 The cases are written by `crates/testgen/src/list.rs`.

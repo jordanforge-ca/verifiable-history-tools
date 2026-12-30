@@ -404,7 +404,7 @@ fn note_list(
     if !matches!(history.document_approvers(), Ok(None)) {
         warnings.push(Warning::new(
             "approvers-not-used",
-            "The DID names approvers for its documents and also a list. With a list, only the list's own approvers count.",
+            "The DID names approvers for its documents and also a list. With a list, only the list's endorsers count.",
         ));
     }
     if history.listed_keys_before_list() {

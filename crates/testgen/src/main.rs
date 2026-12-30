@@ -695,8 +695,8 @@ async fn did_rules() -> Vec<Case> {
     cases.push(
         Case::new(
             "19-approved-did-new-document-version",
-            "A DID with approvers, and a document version signed with a document key",
-            "Approvers cover DID changes, not documents, so no new approval is needed.",
+            "A DID with a DID approver, and a document version signed with a document key",
+            "DID approvers cover DID changes, not documents, so no new approval is needed.",
             &v10,
             log.jsonl(),
             did.jsonl(),

@@ -34,7 +34,7 @@ Start with the base. Add the list when you need it.
 | **A new document** | May need a new key in the DID | One new list entry. The DID doesn't change |
 | **A new version with a new key** | The DID must list the key | Neither the DID nor the list changes |
 | **Which documents count** | Any signed with a key the DID lists | Only those on the list |
-| **Who must act** | The DID's controller and the document's signer | Also an approver, for every change to the list |
+| **Who must act** | The DID's controller and the document's signer | Also an endorser, for every change to the list |
 | **Files to keep with a copy** | Two histories | Two histories, the list and its approvals |
 
 The checker follows what the DID says. If the DID names a list, the list decides.
@@ -51,7 +51,7 @@ If it names none, its keys decide.
 | All of that from saved files, after the website is gone | case 08 |
 | Genuine old versions stay valid after keys are replaced | cases 02, 03 |
 | A copy is the newest at the publisher's own address | address case 01 |
-| Approvers named by the publisher have approved it (optional, without a list) | address cases 19, 20 |
+| Document approvers named by the publisher have approved it (optional, without a list) | address cases 19, 20 |
 | It is on the publisher's signed list (optional) | list cases 01, 04 |
 | New versions and keys, with no change to the DID or the list | list cases 02, 03 |
 | A stolen key is shut out once the list records a good entry | list cases 17, 24 |
@@ -135,7 +135,7 @@ publisher's own address hold this file?
 3. You fetch the DID history, the document history and the list, if there is one,
    from there into a folder.
 4. If the address doesn't hold this exact file, the publisher is **can't tell**,
-   unless approvers or the list confirm it.
+   unless document approvers or the list confirm it.
 
 ```sh
 cargo run -p vh -- check path/to/document.md --at-address path/to/fetched
@@ -160,7 +160,7 @@ cargo run -p vh -- check path/to/document.md --saved path/to/saved --confirm
 
 `--saved` is a folder with `did.jsonl`, `doc.jsonl` and `doc-witness.json`.
 `--confirm` asks for more than the signing keys. If the DID names no approvers,
-nothing changes. If it names a list, the list's own approver counts instead. See [how a DID names
+nothing changes. If it names a list, the list's endorser counts instead. See [how a DID names
 them](OPEN-QUESTIONS.md#approvers-named-in-the-did).
 
 ## Use a signed list
@@ -170,7 +170,7 @@ permanent ID, which is fixed by the document's first entry. Every later key
 follows from that entry, so the list doesn't change when a document or its keys
 do.
 
-- **It needs an approver.** Nobody can add a document alone. The approver can be
+- **It needs an endorser.** Nobody can add a document alone. The endorser can be
   inside the organization, such as records management or information security, or
   outside it, such as an auditor. It should not be the group that asks to publish,
   or the team that holds the signing keys.
@@ -184,7 +184,7 @@ do.
   publisher that starts without a list can still add one later. An old copy of its
   DID history can then hide the list.
 
-The checker can only see that the approver's key is a separate one. Keeping it with
+The checker can only see that the endorser's key is a separate one. Keeping it with
 a different person is up to the organization's policy.
 
 See [how a DID names its list](OPEN-QUESTIONS.md#a-signed-list-of-documents).
@@ -197,7 +197,7 @@ of history, and the keys, approvers and list work the same way with either.
 
 - **`did:webvh` is the default,** because readers can check at the address it gives.
 - **With `did:vh`, no website confirms a document.** It is confirmed only through [approvers](#approvers-if-the-publisher-wants-them) or a [signed
-  list](#use-a-signed-list). Approvers are strongly recommended.
+  list](#use-a-signed-list). Without a list, document approvers are strongly recommended.
 
 The reader needs the DID's history from somewhere, such as a copy sent with the
 document. See [what the tests
@@ -227,7 +227,9 @@ These specifications already help:
   then choose the next one. This is called pre-rotation.
 - **Jobs are separate.** The key that changes the DID is not the key that signs
   documents.
-- **Others can be required to approve.** Witnesses approve changes to the DID.
+- **Others can be required to approve.** A DID approver agrees to changes to
+  the DID. An endorser agrees to documents going on a list. The VH drafts call both
+  *witnesses*, so the file names here do too.
 
 This repository tests three more: the [check at the publisher's
 address](#check-at-the-publishers-address), [optional

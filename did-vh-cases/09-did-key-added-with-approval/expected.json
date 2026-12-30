@@ -1,5 +1,5 @@
 {
-  "description": "Approvers of the DID work as VH Log defines them.",
+  "description": "DID approvers work as VH Log defines them.",
   "expected": {
     "changes": "yes",
     "publisher": "yes",
@@ -20,6 +20,6 @@
   },
   "kind": "check",
   "status": "must-pass",
-  "title": "The DID needs an approver, who approved the entry that added the key",
+  "title": "The DID needs a DID approver, who approved the entry that added the key",
   "warnings": []
 }

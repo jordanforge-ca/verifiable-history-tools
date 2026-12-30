@@ -1,7 +1,7 @@
 ## Changelog
 
 - Version 0.1 (30 December 2026)
-  - The [[ref: list]] has its own type, `list-vh`, and needs an [[ref: approver]].
+  - The [[ref: list]] has its own type, `list-vh`, and needs an [[ref: endorser]].
   - The property that names the DID is `publisherDid`.
   - A first entry cites a version of the DID.
   - Documents can be withdrawn from a list, and lists can end.

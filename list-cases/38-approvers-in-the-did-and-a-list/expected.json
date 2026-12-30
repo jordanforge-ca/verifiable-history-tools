@@ -1,5 +1,5 @@
 {
-  "description": "With a list, only the list's own approver counts. The others are not used, and the reader is told.",
+  "description": "With a list, only the list's endorser counts. The others are not used, and the reader is told.",
   "expected": {
     "changes": "yes",
     "publisher": "yes",

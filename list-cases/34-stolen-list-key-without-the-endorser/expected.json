@@ -1,9 +1,9 @@
 {
-  "description": "One stolen list key could then name any document, so such a list is refused.",
+  "description": "The endorser did not sign that entry, so it does not count.",
   "expected": {
     "changes": "cant_tell",
     "publisher": "cant_tell",
-    "savedFiles": "no",
+    "savedFiles": "cant_tell",
     "version": "cant_tell",
     "what": "yes"
   },
@@ -20,6 +20,6 @@
   },
   "kind": "check",
   "status": "must-pass",
-  "title": "A list that needs no approver",
+  "title": "A stolen list key that was already used names a false document",
   "warnings": []
 }

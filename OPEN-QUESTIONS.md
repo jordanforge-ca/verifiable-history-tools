@@ -223,7 +223,7 @@ Log's own `witness` parameter. Each `id` is the hash of an approver's key.
   claims.
 - If the DID names no approvers, nothing changes.
 - If the DID also names a list, these approvers are not used, and the checker warns
-  ([list case 38](list-cases)). The list has its own.
+  ([list case 38](list-cases)). The list has endorsers.
 - If the approvers can't be read, nothing is confirmed (case 32).
 
 **What it adds:**
@@ -300,7 +300,7 @@ publisher should do this regularly, and at once if a key may be stolen:
 - If the newest DID version names a list, a document counts only if the list names
   it. The document's keys need not be in the DID.
 - The document's first entry must still cite a version of the DID.
-- Every entry of the list needs an approver, and the approver's key must not sign the
+- Every entry of the list needs an endorser, and the endorser's key must not sign the
   list too. If not, the list confirms nothing (cases 36 and 37). The checker sees
   only keys. Who holds them is the organization's policy.
 - A checkpoint covers its entry and all before it. A copy with a different entry in
@@ -321,7 +321,7 @@ Case numbers here are in [list-cases](list-cases).
 - New versions and new keys need no change to the DID or the list (cases 02 and
   03). The next key stays hidden until it signs.
 - Another key in the DID can't publish a document (case 08).
-- Every change to the list needs an approver. An entry without the approval does not
+- Every change to the list needs an endorser. An entry without that signature does not
   count (case 10). This is VH Log's own `witness` rule. A stolen list key that was
   already used can't add a document (case 34).
 - Recording a good entry shuts out a stolen used key (cases 17 and 24).
@@ -334,7 +334,7 @@ Case numbers here are in [list-cases](list-cases).
   missing from an old copy of the list (case 09).
 - A history saved before the first checkpoint is not enough once there is one
   (case 07). Later checkpoints take nothing away (case 27).
-- Someone else must hold the approver's key.
+- Someone else must hold the endorser's key.
 - A publisher that adopts a list must put its earlier documents on it.
 
 **Its limits:**
@@ -348,7 +348,7 @@ Case numbers here are in [list-cases](list-cases).
 - A publisher that moves up from the base has already listed keys in its DID. An old
   DID history from that time hides the list (case 19, OPEN). The checker warns of it
   (case 39). A DID that names its list first is not open to this (case 35).
-- Not tested: theft of the list's next, unseen key together with the approver's key,
+- Not tested: theft of the list's next, unseen key together with the endorser's key,
   and replacing a list.
 
 **Still open:**

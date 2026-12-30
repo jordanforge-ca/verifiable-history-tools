@@ -15,7 +15,7 @@ an editor change line endings.
 | `doc.jsonl` | The document history: a VH Log with the `doc-vh` extension. |
 | `doc-witness.json` | Approvals for that history, if used. |
 | `did.jsonl` | A `did:webvh` or `did:vh` history. |
-| `did-witness.json` | Approvals for the DID history, if used. |
+| `did-witness.json` | Signatures of the DID approvers, if used. |
 
 Other files are named by `expected.json`.
 
@@ -103,7 +103,7 @@ Codes that must be among the warnings. Extra warnings are allowed.
 | `history-forked` | Two copies verify but differ. |
 | `line-endings` | Changing CRLF to LF would give a match. |
 | `publisher-changed` | A later record names a different DID from the first. It does not count. |
-| `approvers-not-used` | The DID names approvers for its documents and a list. Only the list's own approver counts. |
+| `approvers-not-used` | The DID names approvers for its documents and a list. Only the list's endorsers count. |
 | `keys-listed-before-list` | The DID listed keys before it named its list. An old copy of it could hide the list. |
 | `document-withdrawn` | The document was taken off the DID's list. |
 | `list-ended` | The list was closed, or the copy given lacks an entry it promised. |

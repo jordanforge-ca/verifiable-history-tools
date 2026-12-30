@@ -357,8 +357,8 @@ async fn did_history_rules() -> Vec<Case> {
         check(
             [
                 "09-did-key-added-with-approval",
-                "The DID needs an approver, who approved the entry that added the key",
-                "Approvers of the DID work as VH Log defines them.",
+                "The DID needs a DID approver, who approved the entry that added the key",
+                "DID approvers work as VH Log defines them.",
             ],
             &approved_doc.v2,
             &approved_doc.log,

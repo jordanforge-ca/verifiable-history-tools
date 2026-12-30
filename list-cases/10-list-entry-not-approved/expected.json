@@ -1,5 +1,5 @@
 {
-  "description": "The list needs its approver from its first entry, so an unapproved entry does not count.",
+  "description": "The list needs its endorser from its first entry, so an entry without that signature does not count.",
   "expected": {
     "changes": "cant_tell",
     "publisher": "cant_tell",
@@ -20,6 +20,6 @@
   },
   "kind": "check",
   "status": "must-pass",
-  "title": "The list entries that name documents lack the approver's signature",
+  "title": "The list entries that name documents lack the endorser's signature",
   "warnings": []
 }

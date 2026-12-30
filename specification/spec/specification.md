@@ -66,7 +66,7 @@ A `versionId` contains a hash, so nobody can cite it before that DID version exi
 #### The Publisher DID
 
 1. The publisher DID **MUST** be a `did:webvh` or `did:vh` DID. It **SHOULD** be a `did:webvh` DID if readers need to check at a web address.
-2. Its DID Log **MUST** verify as its DID method defines, including any witness proofs. If an entry fails verification, what the DID says from then on is unknown, and the publisher is "can't tell" for anything that depends on it.
+2. Its DID Log **MUST** verify as its DID method defines, including any proofs from [[ref: DID approvers]]. If an entry fails verification, what the DID says from then on is unknown, and the publisher is "can't tell" for anything that depends on it.
 3. The cited version **MUST** be in the DID Log.
 4. An entry of the document log dated after the DID was deactivated is not from the publisher.
 5. If a first entry is dated before the DID version it cites, its date is wrong, and the verifier **MUST** warn.
@@ -85,7 +85,7 @@ Removing a key from the DID does not affect entries dated while it was listed.
 
 A DID in the base **MAY** name [[ref: document approvers]], in one service of type `DocumentApprovers`. Its `witness` property has the form of the VH Log [`witness` parameter](https://identity.foundation/vhlog/next/#the-witness-parameter).
 
-The publisher is then "yes" only if the threshold of the approvers in the newest DID document have approved the file's entry or a later one. Their proofs are in `doc-witness.json`, in the form of a [witness proofs file](https://identity.foundation/vhlog/next/#the-witness-proofs-file).
+The publisher is then "yes" only if the threshold of the document approvers in the newest DID document have approved the file's entry or a later one. Their proofs are in `doc-witness.json`, in the form of a [witness proofs file](https://identity.foundation/vhlog/next/#the-witness-proofs-file).
 
 If the DID also names a list, document approvers are not used, and the verifier **MUST** warn.
 
@@ -108,8 +108,8 @@ A list is a log of its own [[ref: extension]], `list-vh`. It **MUST** be created
 
 The log file is `list.jsonl`, and the witness proofs file is `list-witness.json`.
 
-1. The `witness` parameter **MUST** be active for every entry. The list's witnesses are its [[ref: approvers]].
-2. The key of an approver **MUST NOT** also sign the list.
+1. The `witness` parameter **MUST** be active for every entry. The list's witnesses are its [[ref: endorsers]].
+2. The key of an endorser **MUST NOT** also sign the list.
 
 If a list breaks either rule, the publisher is "can't tell" for every document on it.
 
@@ -202,7 +202,7 @@ This check is **OPTIONAL**. It asks for more than signing keys. The publisher is
 - **[[ref: Document approvers]],** in the base.
 - **A [[ref: checkpoint]],** with a list.
 
-Approvers and checkpoints are enough without the website, wherever the logs came from. The verifier **MUST NOT** then answer that the version is the newest. A did:vh DID without a list **SHOULD** name document approvers, because nothing else can confirm its files.
+Document approvers and checkpoints are enough without the website, wherever the logs came from. The verifier **MUST NOT** then answer that the version is the newest. A did:vh DID without a list **SHOULD** name document approvers, because nothing else can confirm its files.
 
 1. The document's text **MUST** contain its log identifier, and **MUST** name the DID on a line starting `Published by: `. For a file that is not text, the reader gives the DID.
 2. A line starting `History address: ` **MAY** give the location of the document log. With did:webvh, it **MUST** be under the location that the DID gives. With did:vh, it is only a hint.

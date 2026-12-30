@@ -1,5 +1,5 @@
 {
-  "description": "One key would then do both jobs. The checker sees only keys. Who holds them is the organization's policy.",
+  "description": "One stolen list key could then name any document, so such a list is refused.",
   "expected": {
     "changes": "cant_tell",
     "publisher": "cant_tell",
@@ -20,6 +20,6 @@
   },
   "kind": "check",
   "status": "must-pass",
-  "title": "A list whose approver's key also signs the list",
+  "title": "A list that needs no endorser",
   "warnings": []
 }

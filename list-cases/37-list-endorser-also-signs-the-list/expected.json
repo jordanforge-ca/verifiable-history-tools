@@ -1,9 +1,9 @@
 {
-  "description": "The approver did not approve that entry, so it does not count.",
+  "description": "One key would then do both jobs. The checker sees only keys. Who holds them is the organization's policy.",
   "expected": {
     "changes": "cant_tell",
     "publisher": "cant_tell",
-    "savedFiles": "cant_tell",
+    "savedFiles": "no",
     "version": "cant_tell",
     "what": "yes"
   },
@@ -20,6 +20,6 @@
   },
   "kind": "check",
   "status": "must-pass",
-  "title": "A stolen list key that was already used names a false document",
+  "title": "A list whose endorser's key also signs the list",
   "warnings": []
 }

@@ -124,7 +124,7 @@ impl DocumentList {
         let log = chosen
             .ok_or("the DID names a list of its documents, and no usable copy of it was given")?;
         if log.entries.iter().any(|e| !e.needs_witnesses()) {
-            return Err("the DID's list does not need an approver for every entry".into());
+            return Err("the DID's list does not need an endorser for every entry".into());
         }
         let signs = |id: &String| {
             let mut signers = log.entries.iter().flat_map(|e| &e.signers);
@@ -135,7 +135,7 @@ impl DocumentList {
             .iter()
             .any(|e| e.witness_ids().iter().any(signs))
         {
-            return Err("an approver of the DID's list also signs it".into());
+            return Err("an endorser of the DID's list also signs it".into());
         }
         let list = DocumentList { log };
         let named = list.publisher();
