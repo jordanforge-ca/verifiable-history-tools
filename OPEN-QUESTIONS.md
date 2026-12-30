@@ -45,9 +45,9 @@ text. For now that is a line starting `Published by: `. It is provisional too.
 
 **It can cite a DID version.** `publisher` can end in `?versionId=…`, the way
 `did:webvh` points to one version of a DID. That version must be in the DID
-history and list the key that signs the entry. If not, the answer is "no"
-([address cases 33 and 34](address-cases)). Citing is optional, so older
-histories still work.
+history and, without a list, must list the key that signs the entry. If not, the
+answer is "no" ([address cases 33 and 34](address-cases)). The first entry must
+cite one. If it doesn't, the answer is "can't tell" (case 54).
 
 ## Question 2. Who signs the first entry?
 
@@ -67,8 +67,9 @@ first entry. A document that existed first would have an uncertain origin.
 
 The rule is `first_key_listed_before_history`.
 
-**For a DID that names a list,** the DID must still exist first (list case 14).
-Its keys don't matter. The list names the document instead: see [a signed list of
+**For a DID that names a list,** the first entry must still cite a DID version, so
+the DID exists first. An entry dated before that version has a wrong date, and gets
+a warning (list case 14). The DID's keys don't matter. The list names the document instead: see [a signed list of
 documents](#a-signed-list-of-documents).
 
 **Dates are still the signer's own claims.** "Before" is checked against
@@ -138,8 +139,8 @@ longer lists the key.
 
 - It fixes cases 31 and 33.
 - It does **not** fix case 34.
-- It turns nine genuine "yes" answers into "can't tell" (cases 02 to 05, 08,
-  13, 23, 27 and 28). Replacing keys would undo the history.
+- It turns ten genuine "yes" answers into "can't tell" (cases 02 to 05, 08,
+  13, 23, 27, 28 and 53). Replacing keys would undo the history.
 - It changes question 3 only. Question 4 still says "yes" in cases 31 and 33.
 
 So it is not the default.
@@ -158,7 +159,7 @@ changing how the checker is called. A backdating rule gets to read it.
 
 ## Checking at the publisher's address
 
-The DID gives the publisher's address. `vh address` asks whether that address
+The DID gives the publisher's address. `vh check --at-address` asks whether that address
 holds this exact file. The steps are in the
 [README](README.md#check-at-the-publishers-address).
 
@@ -193,7 +194,7 @@ they are.
 
 ## Approvers named in the DID
 
-An optional addition to the check above. **The name and the shape are made up
+Optional, and only for a DID that names no list. **The name and the shape are made up
 here.** No specification has them.
 
 The DID document holds a service like this. `witness` has the same shape as VH
@@ -213,7 +214,7 @@ Log's own `witness` parameter. Each `id` is the hash of an approver's key.
 
 **The rule:**
 
-- If the DID names approvers, a file is confirmed only when enough of them have
+- If the DID names approvers, the answer is "yes" only when enough of them have
   approved it. The address alone is not enough.
 - Enough approvals confirm it even when the address can't be reached. They don't
   show whether it is the newest version.
@@ -221,6 +222,8 @@ Log's own `witness` parameter. Each `id` is the hash of an approver's key.
 - The approvers in the **newest** DID version count, whatever date the document
   claims.
 - If the DID names no approvers, nothing changes.
+- If the DID also names a list, these approvers are not used, and the checker warns
+  ([list case 38](list-cases)). The list has its own.
 - If the approvers can't be read, nothing is confirmed (case 32).
 
 **What it adds:**
@@ -247,8 +250,8 @@ Log's own `witness` parameter. Each `id` is the hash of an approver's key.
   that the DID names any (case 31, OPEN). A DID that names its approvers in its
   very first entry is not open to the second.
 
-**`vh check` does not use this rule.** It answers from the signing key, and warns
-with `approvers-not-checked` when the DID names approvers.
+**The rule always applies,** with saved files too ([test cases 55 and
+56](test-cases)).
 
 ## A signed list of documents
 
@@ -268,30 +271,45 @@ The DID names one list, by its permanent ID:
 {
   "id": "#documents",
   "type": "DocumentList",
-  "serviceEndpoint": "https://publisher.example/list.jsonl",
-  "list": "doc-vh:Qm…"
+  "serviceEndpoint": {
+    "log": "list-vh:Qm…",
+    "src": "https://publisher.example/list"
+  }
 }
 ```
 
-The list is a `doc-vh` history. Its entries name documents by their permanent IDs:
+This follows the `whois` example in VH Log. The list is a VH Log of its own kind,
+`list-vh`, so a `doc-vh` tool can't mistake it for a document. Its entries name
+documents by their permanent IDs:
 
 ```json
-{ "records": [{ "log": "doc-vh:Qm…" }] }
+{ "publisher": "did:webvh:Qm…", "records": [{ "log": "doc-vh:Qm…" }] }
 ```
 
-When a key may be stolen, a new entry also records the last good entry of that
-document's history:
+A later entry can record a good entry of that document's history, a checkpoint. A
+publisher should do this regularly, and at once if a key may be stolen:
 
 ```json
-{ "records": [{ "log": "doc-vh:Qm…", "includes": "3-Qm…" }] }
+{ "publisher": "did:webvh:Qm…", "records": [{ "log": "doc-vh:Qm…", "includes": "3-Qm…" }] }
 ```
+
+`"withdrawn": true` in a record takes the document off the list for good.
 
 **The rule:**
 
 - If the newest DID version names a list, a document counts only if the list names
   it. The document's keys need not be in the DID.
-- The document's first entry must still name the DID, and the DID must exist first.
-- A copy of a document's history must hold every entry the list records for it.
+- The document's first entry must still cite a version of the DID.
+- Every entry of the list needs an approver, and the approver's key must not sign the
+  list too. If not, the list confirms nothing (cases 36 and 37). The checker sees
+  only keys. Who holds them is the organization's policy.
+- A checkpoint covers its entry and all before it. A copy with a different entry in
+  its place is refused from there on.
+- After a document is withdrawn, only versions that a checkpoint covers still count,
+  with a warning (cases 28 and 29).
+- After a list is closed, or misses an entry its heartbeat promised, it vouches for
+  nothing dated later. Older versions still count, with a warning (cases 30 to 33).
+- A publisher that starts with a list names it in the DID before listing any key.
 - If the list is missing, broken, or was forked, the answer is "can't tell". The
   checker never falls back to the DID's keys.
 - If the DID names no list, nothing changes.
@@ -303,8 +321,9 @@ Case numbers here are in [list-cases](list-cases).
 - New versions and new keys need no change to the DID or the list (cases 02 and
   03). The next key stays hidden until it signs.
 - Another key in the DID can't publish a document (case 08).
-- An approver can be required for every change to the list. An entry without the
-  approval does not count (case 10). This is VH Log's own `witness` rule.
+- Every change to the list needs an approver. An entry without the approval does not
+  count (case 10). This is VH Log's own `witness` rule. A stolen list key that was
+  already used can't add a document (case 34).
 - Recording a good entry shuts out a stolen used key (cases 17 and 24).
 - A saved copy of a recorded version is confirmed without the website (case 21).
 
@@ -313,7 +332,9 @@ Case numbers here are in [list-cases](list-cases).
 - Readers must keep one more file (case 11).
 - A document that isn't on the list gets "can't tell", not "no". It may only be
   missing from an old copy of the list (case 09).
-- After the list records an entry, an older saved history is not enough (case 07).
+- A history saved before the first checkpoint is not enough once there is one
+  (case 07). Later checkpoints take nothing away (case 27).
+- Someone else must hold the approver's key.
 - A publisher that adopts a list must put its earlier documents on it.
 
 **Its limits:**
@@ -324,10 +345,11 @@ Case numbers here are in [list-cases](list-cases).
 - A thief with the website and a document's next, unseen key can add a version
   (case 25, OPEN). A document whose own history needs an approver is not open to
   this (case 26).
-- An old DID history from before the list was named hides the list (case 19,
-  OPEN). A DID that names its list before it lists other keys is not open to this.
-- Not tested: theft of the list's own keys, replacing a list, and using a list
-  together with [approvers named in the DID](#approvers-named-in-the-did).
+- A publisher that moves up from the base has already listed keys in its DID. An old
+  DID history from that time hides the list (case 19, OPEN). The checker warns of it
+  (case 39). A DID that names its list first is not open to this (case 35).
+- Not tested: theft of the list's next, unseen key together with the approver's key,
+  and replacing a list.
 
 **Still open:**
 
@@ -335,7 +357,10 @@ Case numbers here are in [list-cases](list-cases).
   Another listed key could not publish then, with no extra file. The DID would
   change for each new document. The checker does not support this.
 - Which specification should define the service type, the list and the rule?
-- How should a document be marked as withdrawn, or handed to another DID?
+- Does withdrawing a document cancel its earlier versions, or only stop new ones?
+  Today a version that a checkpoint covers stays good, and the rest are "can't
+  tell".
+- How should a document be handed to another DID?
 
 ## did:vh, a DID with no web address
 

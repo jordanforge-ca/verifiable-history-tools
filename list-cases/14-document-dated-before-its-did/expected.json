@@ -1,8 +1,8 @@
 {
-  "description": "The DID still comes first.",
+  "description": "Nobody could have cited that version so early, so the date is wrong. The list still vouches for the document.",
   "expected": {
-    "changes": "no",
-    "publisher": "no",
+    "changes": "yes",
+    "publisher": "yes",
     "savedFiles": "yes",
     "version": "cant_tell",
     "what": "yes"
@@ -20,6 +20,8 @@
   },
   "kind": "check",
   "status": "must-pass",
-  "title": "The list names a document that is dated before the DID existed",
-  "warnings": []
+  "title": "The list names a document that is dated before the DID version it cites",
+  "warnings": [
+    "dated-before-cited-did-version"
+  ]
 }

@@ -26,13 +26,13 @@
 use didwebvh_rs::{host_policy::HostPolicy, url::WebVHURL};
 use serde::Serialize;
 
-use crate::check::{APPROVERS_NOT_CHECKED, CheckInput, Evidence, Want, check};
+use crate::check::{CheckInput, Evidence, Want, check};
 use crate::did_history::DidHistory;
 use crate::didvh;
 use crate::docvh::{self, DocVh};
 use crate::keys;
 use crate::policy::Policies;
-use crate::report::{Answer, Finding, Report, Warning};
+use crate::report::{Answer, ApprovalCount, ConfirmedBy, Finding, Report, Warning};
 use crate::time::Time;
 use crate::vhlog::{self, Approvals, Log, WitnessRule};
 
@@ -44,7 +44,8 @@ const HISTORY_ADDRESS: &str = "History address: ";
 /// History files, from the publisher's address or saved with a copy.
 #[derive(Default)]
 pub struct HistoryFiles<'a> {
-    pub did_history: Option<&'a [u8]>,
+    /// The DID history. More than one only among saved files.
+    pub did_histories: Vec<&'a [u8]>,
     pub did_witnesses: Vec<&'a [u8]>,
     /// Document histories, each with its approvals if it has any. Histories of
     /// other documents may be among them.
@@ -54,6 +55,9 @@ pub struct HistoryFiles<'a> {
 pub struct AddressInput<'a> {
     pub document: &'a [u8],
     pub media_type: &'a str,
+    /// The DID the reader expects. Then the document's text need not name one,
+    /// so the file can be of any type.
+    pub expected_did: Option<&'a str>,
     /// What the publisher's address returned, just now. `None` when it was not
     /// reached.
     pub at_address: Option<HistoryFiles<'a>>,
@@ -87,21 +91,6 @@ pub struct AddressReport {
     pub warnings: Vec<Warning>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ConfirmedBy {
-    Address,
-    Approvers,
-    /// The DID's list records this version.
-    List,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct ApprovalCount {
-    pub needed: u64,
-    pub given: u64,
-}
-
 /// The one value given by lines that start with `label`.
 fn one_line<'a>(document: &'a [u8], label: &str) -> Result<Option<&'a str>, String> {
     let text = std::str::from_utf8(document).map_err(|_| "the document is not text")?;
@@ -120,6 +109,24 @@ fn one_line<'a>(document: &'a [u8], label: &str) -> Result<Option<&'a str>, Stri
             label.trim_end_matches(": ")
         )),
     }
+}
+
+/// The DID to check against: the one the reader expects, or else the one the
+/// document's own text names. If both are there, they must agree.
+fn the_did(input: &AddressInput<'_>) -> Result<String, String> {
+    let Some(expected) = input.expected_did else {
+        return named_did(input.document);
+    };
+    let is_text = std::str::from_utf8(input.document).is_ok();
+    if is_text && one_line(input.document, PUBLISHED_BY)?.is_some() {
+        let named = named_did(input.document)?;
+        if named != expected {
+            return Err(format!(
+                "the document names {named}, not {expected}, the DID you expect"
+            ));
+        }
+    }
+    Ok(expected.to_string())
 }
 
 /// The one DID named by the document's own text.
@@ -192,12 +199,14 @@ fn fill(
     policies: &Policies,
     report: &mut AddressReport,
 ) -> Result<(), String> {
-    let did = named_did(input.document)?;
+    let did = the_did(input)?;
     report.named_did = Some(did.clone());
     // A did:vh DID has no address of its own to hold the document's against.
     if !did.starts_with(didvh::PREFIX) {
         report.did_history_url = Some(did_history_url(&did)?);
-        report.document_history_url = document_history_url(input.document, &did)?;
+        if std::str::from_utf8(input.document).is_ok() {
+            report.document_history_url = document_history_url(input.document, &did)?;
+        }
     }
 
     let reader = Reader::new(input, policies, &did);
@@ -252,9 +261,6 @@ fn fill(
     };
 
     report.warnings = found.0.warnings;
-    report
-        .warnings
-        .retain(|warning| warning.code != APPROVERS_NOT_CHECKED);
     if found.0.questions.publisher.answer == Answer::No {
         report.publisher = found.0.questions.publisher;
         return Ok(());
@@ -324,12 +330,13 @@ impl<'a> Reader<'a> {
             did,
             named: docvh::identifiers_in(input.document),
             hash: keys::multihash(input.document),
-            did_histories: sources().filter_map(|s| s.did_history).collect(),
+            did_histories: sources().flat_map(|s| s.did_histories.clone()).collect(),
             did_witnesses: sources().flat_map(|s| s.did_witnesses.clone()).collect(),
         }
     }
 
-    /// The approvers named in the newest version of the DID that we have.
+    /// The approvers named in the newest version of the DID that we have. They
+    /// do not count when it names a list: the list has its own.
     fn approvers(&self) -> Result<Option<WitnessRule>, String> {
         let histories: Vec<DidHistory> = self
             .did_histories
@@ -340,11 +347,16 @@ impl<'a> Reader<'a> {
         if histories.is_empty() {
             return Ok(None);
         }
-        DidHistory::select(&histories, self.did)?.document_approvers()
+        let history = DidHistory::select(&histories, self.did)?;
+        match history.document_list() {
+            Ok(None) => history.document_approvers(),
+            _ => Ok(None),
+        }
     }
 
     /// The history, if it is one the document names, and the entry that first
-    /// recorded this exact file.
+    /// recorded this exact file. A file that names no history, such as one that
+    /// is not text, passes when the reader said which DID to expect.
     fn records_it(&self, history: &[u8], witness: Option<&[u8]>) -> Option<(Log, usize)> {
         let log = vhlog::verify(history, witness, &DocVh, self.input.now).ok()?;
         let index = log.entries.iter().position(|e| {
@@ -352,7 +364,8 @@ impl<'a> Reader<'a> {
                 .as_ref()
                 .is_some_and(|s| docvh::file_hashes(s).contains(&self.hash.as_str()))
         })?;
-        self.named.contains(&log.scid).then_some((log, index))
+        let any = self.named.is_empty() && self.input.expected_did.is_some();
+        (any || self.named.contains(&log.scid)).then_some((log, index))
     }
 
     /// Asks the checker about one history. Other copies of it at the address
@@ -376,11 +389,13 @@ impl<'a> Reader<'a> {
                 media_type: self.input.media_type,
                 history,
                 history_witness,
+                approvals: self.histories().filter_map(|(_, given)| *given).collect(),
                 did_histories: self.did_histories.clone(),
                 did_witnesses: self.did_witnesses.clone(),
                 lists: self.histories().copied().collect(),
                 want: Want::Latest,
                 log_id: None,
+                expected_did: self.input.expected_did,
                 now: self.input.now,
                 evidence,
             },
@@ -406,7 +421,8 @@ impl<'a> Reader<'a> {
             .as_ref()
             .ok_or("the publisher's address was not reached")?;
         let did_history = site
-            .did_history
+            .did_histories
+            .first()
             .ok_or("the publisher's address does not hold a DID history")?;
         if !DidHistory::load(did_history, &self.did_witnesses, self.input.now)
             .map_err(|why| format!("at the publisher's address, {why}"))?
@@ -466,6 +482,49 @@ impl<'a> Reader<'a> {
         }
         (most, None)
     }
+}
+
+/// The full check, for a reader who wants more than signing keys: the publisher
+/// is a "yes" only if its address, approvers or list confirms this version.
+/// `at_address` is what the publisher's address returned, if it was reached.
+pub fn check_and_confirm(
+    input: &CheckInput<'_>,
+    at_address: Option<HistoryFiles<'_>>,
+    policies: &Policies,
+) -> Report {
+    let mut report = check(input, policies);
+    let held = HistoryFiles {
+        did_histories: input.did_histories.clone(),
+        did_witnesses: input.did_witnesses.clone(),
+        histories: std::iter::once((input.history, input.history_witness))
+            .chain(input.lists.iter().copied())
+            .collect(),
+    };
+    let confirmed = check_at_address(
+        &AddressInput {
+            document: input.document,
+            media_type: input.media_type,
+            expected_did: input.expected_did,
+            at_address,
+            held: Some(held),
+            now: input.now,
+        },
+        policies,
+    );
+    report.publisher_did = (confirmed.publisher.answer == Answer::Yes)
+        .then_some(confirmed.named_did)
+        .flatten();
+    report.questions.publisher = confirmed.publisher;
+    report.confirmed_by = confirmed.confirmed_by;
+    if matches!(input.want, Want::Latest) && confirmed.newest.answer != Answer::CantTell {
+        report.questions.version = confirmed.newest;
+    }
+    for warning in confirmed.warnings {
+        if !report.warnings.iter().any(|w| w.code == warning.code) {
+            report.warnings.push(warning);
+        }
+    }
+    report
 }
 
 #[cfg(test)]

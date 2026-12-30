@@ -1,0 +1,23 @@
+{
+  "description": "The checker never skips a rule that the DID states.",
+  "expected": {
+    "approvals": 0,
+    "changes": "yes",
+    "publisher": "cant_tell",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The DID names an approver for its documents, and no approval was given",
+  "warnings": []
+}

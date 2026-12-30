@@ -2,6 +2,6 @@
 
 Version 1.0
 
-Document history: doc-vh:QmWuQH1XuQSayu7H23jxP2cnzCBeHvg9YwN8kzCAGccUnc
+Document history: doc-vh:QmZ2FbhMen4dE1duPnWwFvAR2B6fbTydEQ6J13qVLHxmCW
 
 Check the widget before use.

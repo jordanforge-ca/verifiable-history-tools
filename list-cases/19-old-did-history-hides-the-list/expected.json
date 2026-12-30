@@ -1,5 +1,5 @@
 {
-  "description": "Not solved. Without the list, any key the DID lists may publish. A DID that names its list before it lists other keys is not open to this.",
+  "description": "Not solved. Without the list, that key may publish. A DID that names its list before it lists any key is not open to this (case 35).",
   "expected": {
     "changes": "cant_tell",
     "publisher": "cant_tell",
@@ -21,7 +21,7 @@
   "kind": "check",
   "openQuestion": "a signed list of documents",
   "status": "open",
-  "title": "An old DID history from before the list, and another key it lists",
+  "title": "A publisher that listed a key before it had a list, and an old DID history from that time",
   "warnings": [
     "did-history-ends-before-entry"
   ]

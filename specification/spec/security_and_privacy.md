@@ -4,9 +4,11 @@
 
 **What the link gives.** Changes to a recorded file or history show. Genuine old versions stay valid after keys are replaced. With a list, document keys can use VH Log pre-rotation in full, because the DID never has to reveal them, and another key in the DID cannot publish a document.
 
-**Key management.** As with any system that relies on keys, publishers need strong policy, security and configuration. Signing keys belong off the web server. When a document key may be stolen, a publisher with a list records the last good entry with `includes`.
+**Key management.** As with any system that relies on keys, publishers need strong policy, security and configuration. Signing keys belong off the web server. A publisher with a list should record a [[ref: checkpoint]] regularly, and at once if a document key may be stolen.
 
-**Choosing a DID method.** With did:webvh, readers can check at the DID's web address. To pass that check, a thief with a stolen key must break into the website too. A did:vh DID holds no domain name, so it stays the same when a publisher moves to another website. A stolen document key is then enough to make a false version, unless the DID names approvers or a list records a good entry. A did:vh `heartbeat` limits how long an old copy of the DID history can hide a removed key.
+**Separate people.** A verifier sees only that the list's [[ref: approver]] uses a separate key. Keeping that key with a different person is the organization's policy. The approver can be inside the organization, such as records management or information security, or outside it, such as an auditor. It should not be the group that asks to publish, or the team that holds the signing keys.
+
+**Choosing a DID method.** With did:webvh, readers can check at the DID's web address. To pass that check, a thief with a stolen key must break into the website too. A did:vh DID holds no domain name, so it stays the same when a publisher moves to another website. A stolen document key is then enough to make a false version, unless the DID names approvers or a list has a checkpoint. A did:vh `heartbeat` limits how long an old copy of the DID history can hide a removed key.
 
 **Known limits.** In thirteen test cases the checker's answer is wrong. They are marked open there:
 
@@ -18,6 +20,6 @@
 | The website and a document signing key are both stolen | A17, L25 |
 | The website, a signing key and enough approvers' keys are all stolen | A25 |
 
-Theft of the list's own keys, and replacing a list, are untested.
+A used list key that is stolen cannot add a document without the approver *(L34)*. Theft of the list's unused next key together with the approver's key, and replacing a list, are untested.
 
 **Privacy.** Histories are public and permanent, so `title` and `notes` should not hold personal data. A list shows every document registered on it.

@@ -368,6 +368,12 @@ impl Did {
         format!("{}{entry}\n", self.jsonl())
     }
 
+    /// The DID, citing its version `number`. A first entry names it like this.
+    pub fn cites(&self, number: usize) -> String {
+        let entry = &self.state.log_entries()[number - 1].log_entry;
+        format!("{}?versionId={}", self.id, entry.get_version_id())
+    }
+
     /// The `versionId` of the newest entry.
     pub fn version_id(&self) -> String {
         let last = self.state.log_entries().last().expect("has a first entry");

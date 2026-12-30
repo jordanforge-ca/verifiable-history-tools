@@ -34,7 +34,8 @@ Start with the base. Add the list when you need it.
 | **A new document** | May need a new key in the DID | One new list entry. The DID doesn't change |
 | **A new version with a new key** | The DID must list the key | Neither the DID nor the list changes |
 | **Which documents count** | Any signed with a key the DID lists | Only those on the list |
-| **Files to keep with a copy** | Two histories | Two histories and the list |
+| **Who must act** | The DID's controller and the document's signer | Also an approver, for every change to the list |
+| **Files to keep with a copy** | Two histories | Two histories, the list and its approvals |
 
 The checker follows what the DID says. If the DID names a list, the list decides.
 If it names none, its keys decide.
@@ -50,10 +51,12 @@ If it names none, its keys decide.
 | All of that from saved files, after the website is gone | case 08 |
 | Genuine old versions stay valid after keys are replaced | cases 02, 03 |
 | A copy is the newest at the publisher's own address | address case 01 |
-| Approvers named by the publisher have approved it (optional) | address cases 19, 20 |
+| Approvers named by the publisher have approved it (optional, without a list) | address cases 19, 20 |
 | It is on the publisher's signed list (optional) | list cases 01, 04 |
 | New versions and keys, with no change to the DID or the list | list cases 02, 03 |
 | A stolen key is shut out once the list records a good entry | list cases 17, 24 |
+| A document can be taken off the list, and a list can be closed | list cases 28 to 31 |
+| It comes from the DID the reader expects, also for a picture | cases 51 to 53 |
 | The same with a DID that holds no web address (`did:vh`) | did:vh cases 01, 14, 17 |
 
 It works with post-quantum signatures (ML-DSA) and with Ed25519. The checker is
@@ -68,19 +71,20 @@ cargo run -p vh -- test
 ```
 
 It prints every case with the expected and the actual answer. A case that is
-not solved says **OPEN**. It never counts as passing. Of the 51 cases, 48 pass
+not solved says **OPEN**. It never counts as passing. Of the 57 cases, 54 pass
 and 3 are open. Three more folders run the same way:
 
 ```sh
 cargo run -p vh -- test address-cases   # 36 cases: 31 pass, 5 are open
-cargo run -p vh -- test list-cases      # 26 cases: 22 pass, 4 are open
+cargo run -p vh -- test list-cases      # 39 cases: 35 pass, 4 are open
 cargo run -p vh -- test did-vh-cases    # 20 cases: 19 pass, 1 is open
 ```
 
 ## The five questions
 
 The checker answers each one on its own: **yes**, **no** or **can't tell**,
-with a reason. There is no single "verified" result.
+with a reason. It also shows what its answer relied on: the newest DID and list
+entries it used, and what confirmed the file.
 
 1. What is it? Is this a true copy of a recorded version?
 2. Which version is it? Is it the latest, or the one that applied on a date?
@@ -104,23 +108,37 @@ cargo run -p vh -- check path/to/document.md --date 2025-04-01
 cargo run -p vh -- check path/to/document.md --want 1.0 --json
 ```
 
-`--help` lists the other options. The tool never uses the network.
+Add `--did` to say which DID you expect. A file that isn't text, such as a
+picture, can be checked this way too. `--help` lists the other options. The tool
+never uses the network.
+
+The exit status gives one result, for use in scripts:
+
+| Status | Meaning |
+|---|---|
+| 0 | Yes: a true copy, from a DID that is shown, and the version you asked for |
+| 1 | No |
+| 3 | Can't tell |
+| 2 | The check could not run |
+
+If you didn't ask for a version or a date, "can't tell" about the latest version
+still gives 0. Saved files can never show that nothing newer exists.
 
 ## Check at the publisher's address
 
-`vh check` uses saved files only. `vh address` asks something else: does the
+Saved files are often enough. For more, `--at-address` also asks: does the
 publisher's own address hold this file?
 
 1. The document's text names its DID, its history and, optionally, the
    history's address.
 2. The DID gives the website. A history address outside it is refused.
-3. You fetch the DID history and the document history from there, into a folder.
-4. If the address can't be reached, or doesn't hold this exact file, the answer
-   is **can't tell**. It is not confirmed.
+3. You fetch the DID history, the document history and the list, if there is one,
+   from there into a folder.
+4. If the address doesn't hold this exact file, the publisher is **can't tell**,
+   unless approvers or the list confirm it.
 
 ```sh
-cargo run -p vh -- address path/to/document.md     # shows which DID and address
-cargo run -p vh -- address path/to/document.md --at-address path/to/fetched
+cargo run -p vh -- check path/to/document.md --at-address path/to/fetched
 ```
 
 This confirms the file and shows whether it is the newest version there. See
@@ -137,25 +155,37 @@ key. The approvals go in `doc-witness.json`, beside `doc.jsonl`.
   reached:
 
 ```sh
-cargo run -p vh -- address path/to/document.md --held path/to/saved
+cargo run -p vh -- check path/to/document.md --saved path/to/saved --confirm
 ```
 
-`--held` is a folder with `did.jsonl`, `doc.jsonl` and `doc-witness.json`. If the
-DID names no approvers, nothing changes. See [how a DID names
+`--saved` is a folder with `did.jsonl`, `doc.jsonl` and `doc-witness.json`.
+`--confirm` asks for more than the signing keys. If the DID names no approvers,
+nothing changes. If it names a list, the list's own approver counts instead. See [how a DID names
 them](OPEN-QUESTIONS.md#approvers-named-in-the-did).
 
 ## Use a signed list
 
-A list is a history of its own, with its own keys. It names each document by its
+A list is a history of its own, with its own type, `list-vh`, and its own keys. It names each document by its
 permanent ID, which is fixed by the document's first entry. Every later key
 follows from that entry, so the list doesn't change when a document or its keys
 do.
 
-- **It can need an approver.** Then nobody can add a document alone.
-- **It can record a good entry of a document's history.** Do this when a key may
-  be stolen. Any copy without that entry is then refused.
-- **A version it records needs no website.** `vh address` can confirm a saved copy
-  of it.
+- **It needs an approver.** Nobody can add a document alone. The approver can be
+  inside the organization, such as records management or information security, or
+  outside it, such as an auditor. It should not be the group that asks to publish,
+  or the team that holds the signing keys.
+- **It can record a good entry of a document's history,** a checkpoint. Do this
+  regularly, and at once if a key may be stolen. A copy with another entry in its
+  place is then refused. Copies saved earlier stay good.
+- **A version it records needs no website.** A saved copy of it can be confirmed.
+- **It can take a document off,** and it can be closed. Versions it stood behind
+  before then stay good, with a warning.
+- **Name it first.** The DID should name its list before it lists any key. A
+  publisher that starts without a list can still add one later. An old copy of its
+  DID history can then hide the list.
+
+The checker can only see that the approver's key is a separate one. Keeping it with
+a different person is up to the organization's policy.
 
 See [how a DID names its list](OPEN-QUESTIONS.md#a-signed-list-of-documents).
 
@@ -166,8 +196,7 @@ stays the same when a publisher moves to another website. Both keep the same kin
 of history, and the keys, approvers and list work the same way with either.
 
 - **`did:webvh` is the default,** because readers can check at the address it gives.
-- **With `did:vh`, no website confirms a document.** `vh address` confirms one only
-  through [approvers](#approvers-if-the-publisher-wants-them) or a [signed
+- **With `did:vh`, no website confirms a document.** It is confirmed only through [approvers](#approvers-if-the-publisher-wants-them) or a [signed
   list](#use-a-signed-list). Approvers are strongly recommended.
 
 The reader needs the DID's history from somewhere, such as a copy sent with the
@@ -181,8 +210,9 @@ already list the key that signs the history's first entry. No later entry can ta
 started with an unlisted key. "First" goes by the signers' own claimed dates.
 
 Two more rules are provisional. The first entry fixes the publisher, so a later
-entry can't name another DID. It can also cite the exact version of the DID that
-lists its key, which shows the order without trusting a date.
+entry can't name another DID. It must also cite the exact version of the DID, which
+shows the order without trusting a date. A history whose first entry cites none
+gets **can't tell**.
 
 ## Looking after keys
 
@@ -225,7 +255,7 @@ specification settles yet, such as how a document names its DID.
 ## What it does not tell you
 
 - Who is behind a DID.
-- Whether it is the DID you expected.
+- Whether it is the DID you expected, unless you give it with `--did`.
 - Whether the document is true.
 - That the publisher wrote it, or was first. Anyone can record any file in
   their own history under their own DID.
@@ -282,11 +312,12 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo check -p vh-core --target wasm32-unknown-unknown
-cargo run -p vh-testgen   # rewrites the four case folders (not the VH Log example)
+cargo run -p vh-testgen -- --check   # do the saved test files match freshly made ones?
+cargo run -p vh-testgen              # rewrites the four case folders (not the VH Log example)
 ```
 
-Rewriting the test files changes their signatures. The expected answers stay
-the same.
+Rewriting the test files changes the signatures in the `did:webvh` histories,
+because the library signs with the time of day. `--check` leaves those out.
 
 ## The web page
 

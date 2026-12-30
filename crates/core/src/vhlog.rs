@@ -74,6 +74,11 @@ impl Entry {
     pub fn needs_witnesses(&self) -> bool {
         self.witness.is_some()
     }
+
+    /// The hashes of the keys that may approve this entry.
+    pub fn witness_ids(&self) -> &[String] {
+        self.witness.as_ref().map_or(&[], |rule| &rule.ids)
+    }
 }
 
 /// How many of which keys must approve. The keys are given by their hashes.

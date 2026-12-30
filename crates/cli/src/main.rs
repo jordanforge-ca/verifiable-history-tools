@@ -10,10 +10,12 @@ use std::time::SystemTime;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use vh_core::check::{CheckInput, Evidence, Want};
 use vh_core::policy::{DistrustReplacedKeys, Policies};
-use vh_core::report::{Finding, Warning};
 use vh_core::time::{self, Time};
 use vh_core::vhlog::{self, NoExtension};
-use vh_core::{AddressInput, AddressReport, Answer, HistoryFiles, Report, check, check_at_address};
+use vh_core::{
+    AddressInput, AddressReport, Answer, ConfirmedBy, HistoryFiles, Report, check,
+    check_and_confirm, check_at_address,
+};
 
 #[derive(Parser)]
 #[command(
@@ -28,11 +30,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Answer the five questions about one file.
-    Check(CheckArgs),
-    /// Check a file at its publisher's address, and its approvals if the DID
-    /// names approvers.
-    Address(AddressArgs),
+    /// Answer the five questions about one file. The exit status is 0 for yes,
+    /// 1 for no, 3 for can't tell and 2 if the check could not run.
+    Check(Box<CheckArgs>),
     /// Check a file as a plain VH Log, with no rules about its state.
     Vhlog {
         history: PathBuf,
@@ -70,6 +70,23 @@ struct CheckArgs {
     /// NAME-witness.json beside each one.
     #[arg(long)]
     list: Vec<PathBuf>,
+    /// Folder holding the saved history files, in place of the ones beside the
+    /// file: did.jsonl, the DID's list if it names one, and one or more document
+    /// histories (NAME.jsonl), each with its approvals (NAME-witness.json).
+    #[arg(long, conflicts_with_all = ["history", "history_witness", "did_history", "did_witness", "list"])]
+    saved: Option<PathBuf>,
+    /// Folder holding what was just fetched from the address the DID gives, with
+    /// the same names. The publisher is then a yes only if that address,
+    /// approvers or a list confirms this version.
+    #[arg(long)]
+    at_address: Option<PathBuf>,
+    /// Require that, even when the address was not reached.
+    #[arg(long)]
+    confirm: bool,
+    /// The DID you expect. Any other publisher is a no. With it, a file that is
+    /// not text can be confirmed too.
+    #[arg(long)]
+    did: Option<String>,
     /// Another saved copy of the history, to look for forks. May be repeated.
     #[arg(long)]
     other_history: Vec<PathBuf>,
@@ -96,34 +113,6 @@ struct CheckArgs {
     json: bool,
 }
 
-#[derive(Args)]
-struct AddressArgs {
-    /// The copy to check. Its text names its DID and its history.
-    file: PathBuf,
-    /// Folder holding what was just fetched from the publisher's address:
-    /// did.jsonl, the DID's list if it names one, and one or more document
-    /// histories (NAME.jsonl), each with
-    /// its approvals (NAME-witness.json) if it has any. Leave it out if the
-    /// address could not be reached.
-    #[arg(long)]
-    at_address: Option<PathBuf>,
-    /// Folder holding files you already have, named the same way. They count
-    /// only if the DID names approvers and enough of them approved, or if the
-    /// DID's list records this version. A DID
-    /// history here can also show that the one at the address is out of date.
-    #[arg(long)]
-    held: Option<PathBuf>,
-    /// Default: text/markdown for .md files.
-    #[arg(long)]
-    media_type: Option<String>,
-    /// Treat this as the current time.
-    #[arg(long)]
-    now: Option<String>,
-    /// Print the result as JSON.
-    #[arg(long)]
-    json: bool,
-}
-
 #[derive(Clone, Copy, ValueEnum)]
 enum Backdating {
     Warn,
@@ -131,6 +120,7 @@ enum Backdating {
 }
 
 /// Everything read from disk for one check.
+#[derive(Default)]
 pub struct Files {
     pub document: Vec<u8>,
     pub media_type: String,
@@ -141,44 +131,54 @@ pub struct Files {
     /// Copies of the DID's list, each with its approvals if it has any.
     pub lists: Vec<(Vec<u8>, Option<Vec<u8>>)>,
     pub other_histories: Vec<Vec<u8>>,
+    /// More approvals, from the publisher's address.
+    pub approvals: Vec<Vec<u8>>,
+}
+
+/// What the reader asks.
+pub struct Ask<'a> {
+    pub want: Want,
+    pub log_id: Option<&'a str>,
+    pub did: Option<&'a str>,
+    pub now: Time,
+    pub confirm: bool,
 }
 
 impl Files {
-    pub fn check(
-        &self,
-        want: Want,
-        log_id: Option<&str>,
-        now: Time,
-        policies: &Policies,
-    ) -> Report {
-        check(
-            &CheckInput {
-                document: &self.document,
-                media_type: &self.media_type,
-                history: &self.history,
-                history_witness: self.history_witness.as_deref(),
-                did_histories: self.did_histories.iter().map(Vec::as_slice).collect(),
-                did_witnesses: self.did_witnesses.iter().map(Vec::as_slice).collect(),
-                lists: self
-                    .lists
-                    .iter()
-                    .map(|(list, approvals)| (list.as_slice(), approvals.as_deref()))
-                    .collect(),
-                want,
-                log_id,
-                now,
-                evidence: self
-                    .other_histories
-                    .iter()
-                    .map(|h| Evidence::OtherHistory(h))
-                    .collect(),
-            },
-            policies,
-        )
+    pub fn check(&self, ask: Ask<'_>, at_address: Option<&Folder>, policies: &Policies) -> Report {
+        let input = CheckInput {
+            document: &self.document,
+            media_type: &self.media_type,
+            history: &self.history,
+            history_witness: self.history_witness.as_deref(),
+            approvals: self.approvals.iter().map(Vec::as_slice).collect(),
+            did_histories: self.did_histories.iter().map(Vec::as_slice).collect(),
+            did_witnesses: self.did_witnesses.iter().map(Vec::as_slice).collect(),
+            lists: self
+                .lists
+                .iter()
+                .map(|(list, approvals)| (list.as_slice(), approvals.as_deref()))
+                .collect(),
+            want: ask.want,
+            log_id: ask.log_id,
+            expected_did: ask.did,
+            now: ask.now,
+            evidence: self
+                .other_histories
+                .iter()
+                .map(|h| Evidence::OtherHistory(h))
+                .collect(),
+        };
+        if ask.confirm {
+            check_and_confirm(&input, at_address.map(Folder::files), policies)
+        } else {
+            check(&input, policies)
+        }
     }
 }
 
 /// A folder of history files.
+#[derive(Default)]
 pub struct Folder {
     did_history: Option<Vec<u8>>,
     did_witness: Option<Vec<u8>>,
@@ -216,9 +216,16 @@ impl Folder {
         })
     }
 
+    /// Takes out the history that this document names. If it names none here,
+    /// the one that records the document, or else the first.
+    fn take_history(&mut self, document: &[u8]) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
+        let index = vh_core::docvh::choose(document, self.histories.iter().map(|(h, _)| &h[..]))?;
+        Some(self.histories.remove(index))
+    }
+
     fn files(&self) -> HistoryFiles<'_> {
         HistoryFiles {
-            did_history: self.did_history.as_deref(),
+            did_histories: self.did_history.iter().map(Vec::as_slice).collect(),
             did_witnesses: self.did_witness.iter().map(Vec::as_slice).collect(),
             histories: self
                 .histories
@@ -232,6 +239,7 @@ impl Folder {
 pub fn check_address(
     document: &[u8],
     media_type: &str,
+    did: Option<&str>,
     at_address: Option<&Folder>,
     held: Option<&Folder>,
     now: Time,
@@ -240,6 +248,7 @@ pub fn check_address(
         &AddressInput {
             document,
             media_type,
+            expected_did: did,
             at_address: at_address.map(Folder::files),
             held: held.map(Folder::files),
             now,
@@ -286,118 +295,118 @@ pub fn now_from(text: Option<&str>) -> Result<Time, String> {
     }
 }
 
-fn run_check(args: CheckArgs) -> Result<(), String> {
+fn run_check(args: CheckArgs) -> Result<ExitCode, String> {
     let folder = args.file.parent().unwrap_or(Path::new("")).to_path_buf();
-    let beside = |name: &str| Some(folder.join(name)).filter(|p| p.exists());
-    let read_all = |paths: &[PathBuf]| paths.iter().map(|p| read(p)).collect::<Result<_, _>>();
-    let or_beside = |given: Vec<PathBuf>, name: &str| {
-        if given.is_empty() {
-            beside(name).into_iter().collect()
-        } else {
-            given
-        }
+    let at_address = args.at_address.as_deref().map(Folder::load).transpose()?;
+    let document = read(&args.file)?;
+    let mut files = match &args.saved {
+        Some(saved) => from_folder(Folder::load(saved)?, &document)?,
+        None => beside(&args, &folder, at_address.is_some())?,
     };
-
-    let history = args
-        .history
+    files.media_type = args
+        .media_type
         .clone()
-        .unwrap_or_else(|| folder.join("doc.jsonl"));
-    let files = Files {
-        document: read(&args.file)?,
-        media_type: args
-            .media_type
-            .clone()
-            .unwrap_or_else(|| media_type_for(&args.file).to_string()),
-        history: read(&history)?,
-        history_witness: args
-            .history_witness
-            .clone()
-            .or_else(|| beside("doc-witness.json"))
-            .map(|p| read(&p))
-            .transpose()?,
-        did_histories: read_all(&or_beside(args.did_history.clone(), "did.jsonl"))?,
-        did_witnesses: read_all(&or_beside(args.did_witness.clone(), "did-witness.json"))?,
-        lists: or_beside(args.list.clone(), "list.jsonl")
-            .iter()
-            .map(|path| read_list(path))
-            .collect::<Result<_, _>>()?,
-        other_histories: read_all(&args.other_history)?,
-    };
+        .unwrap_or_else(|| media_type_for(&args.file).to_string());
+    if let Some(address) = args.at_address.as_deref() {
+        // What the address returned can fill gaps in what was saved, and shows
+        // changes to the DID and its list since.
+        let mut site = from_folder(Folder::load(address)?, &document)?;
+        if files.history.is_empty() {
+            files.history = site.history;
+            files.history_witness = site.history_witness;
+        } else {
+            files.approvals.extend(site.history_witness);
+        }
+        files.did_histories.append(&mut site.did_histories);
+        files.did_witnesses.append(&mut site.did_witnesses);
+        files.lists.append(&mut site.lists);
+    }
+    files.document = document;
+    files.other_histories = read_all(&args.other_history)?;
+
     let mut policies = Policies::default();
     if matches!(args.backdating_rule, Backdating::DistrustReplacedKeys) {
         policies.backdating = Box::new(DistrustReplacedKeys);
     }
     let want = want_from(args.want.as_deref(), args.date.as_deref())?;
-    let now = now_from(args.now.as_deref())?;
-    let report = files.check(want, args.log_id.as_deref(), now, &policies);
+    let exact = !matches!(want, Want::Latest);
+    let confirm = args.confirm || at_address.is_some();
+    let ask = Ask {
+        want,
+        log_id: args.log_id.as_deref(),
+        did: args.did.as_deref(),
+        now: now_from(args.now.as_deref())?,
+        confirm,
+    };
+    let report = files.check(ask, at_address.as_ref(), &policies);
 
     if args.json {
         let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
         println!("{json}");
     } else {
-        print_report(&report);
+        print_report(&report, confirm);
     }
-    Ok(())
+    Ok(match report.overall(exact) {
+        Answer::Yes => ExitCode::SUCCESS,
+        Answer::No => ExitCode::FAILURE,
+        Answer::CantTell => ExitCode::from(3),
+    })
 }
 
-fn run_address(args: AddressArgs) -> Result<(), String> {
-    let media_type = args
-        .media_type
-        .as_deref()
-        .unwrap_or_else(|| media_type_for(&args.file));
-    let at_address = args.at_address.as_deref().map(Folder::load).transpose()?;
-    let held = args.held.as_deref().map(Folder::load).transpose()?;
-    let report = check_address(
-        &read(&args.file)?,
-        media_type,
-        at_address.as_ref(),
-        held.as_ref(),
-        now_from(args.now.as_deref())?,
-    );
-    if args.json {
-        let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
-        println!("{json}");
-        return Ok(());
-    }
-    println!("EXPERIMENTAL. Do not rely on this for real decisions.\n");
-    let show = |question: &str, finding: &Finding| {
-        println!("{question}\n   {}: {}\n", finding.answer, finding.reason);
-    };
-    show(
-        "Is it confirmed that the DID published this file?",
-        &report.publisher,
-    );
-    show("Is it the newest version?", &report.newest);
-    if let Some(did) = &report.named_did {
-        println!("The document names: {did}");
-    }
-    if let Some(url) = &report.did_history_url {
-        println!("Its DID history is at: {url}");
-    }
-    if let Some(url) = &report.document_history_url {
-        println!("Its document history is at: {url}");
-    }
-    if let Some(count) = &report.approvals {
-        println!(
-            "Approvals: {} given, {} needed. The DID names the approvers.",
-            count.given, count.needed
-        );
-    }
-    print_warnings(&report.warnings);
-    println!("\nThis tool does not fetch anything. It trusts that you fetched the files just now.");
-    Ok(())
+fn read_all(paths: &[PathBuf]) -> Result<Vec<Vec<u8>>, String> {
+    paths.iter().map(|p| read(p)).collect()
 }
 
-fn print_warnings(warnings: &[Warning]) {
-    if !warnings.is_empty() {
-        println!("\nWarnings:");
-        for warning in warnings {
-            println!("  - [{}] {}", warning.code, warning.message);
+/// The files named on the command line, or else the ones beside the document.
+/// `optional`: the document's history may be missing.
+fn beside(args: &CheckArgs, folder: &Path, optional: bool) -> Result<Files, String> {
+    let beside = |name: &str| Some(folder.join(name)).filter(|p| p.exists());
+    let or_beside = |given: &[PathBuf], name: &str| {
+        if given.is_empty() {
+            beside(name).into_iter().collect()
+        } else {
+            given.to_vec()
         }
-    }
+    };
+    let history = match &args.history {
+        Some(path) => read(path)?,
+        None => match beside("doc.jsonl") {
+            None if optional => Vec::new(),
+            _ => read(&folder.join("doc.jsonl"))?,
+        },
+    };
+    let witness = args.history_witness.clone();
+    Ok(Files {
+        history,
+        history_witness: witness
+            .or_else(|| beside("doc-witness.json"))
+            .map(|p| read(&p))
+            .transpose()?,
+        did_histories: read_all(&or_beside(&args.did_history, "did.jsonl"))?,
+        did_witnesses: read_all(&or_beside(&args.did_witness, "did-witness.json"))?,
+        lists: or_beside(&args.list, "list.jsonl")
+            .iter()
+            .map(|path| read_list(path))
+            .collect::<Result<_, _>>()?,
+        ..Files::default()
+    })
 }
 
-fn print_report(report: &Report) {
+/// The files in one folder. Those that are not the document's history may be
+/// the DID's list.
+fn from_folder(mut folder: Folder, document: &[u8]) -> Result<Files, String> {
+    let (history, history_witness) = folder.take_history(document).unwrap_or_default();
+    Ok(Files {
+        history,
+        history_witness,
+        did_histories: folder.did_history.into_iter().collect(),
+        did_witnesses: folder.did_witness.into_iter().collect(),
+        lists: folder.histories,
+        ..Files::default()
+    })
+}
+
+fn print_report(report: &Report, confirm: bool) {
     let q = &report.questions;
     println!("EXPERIMENTAL. Do not rely on this for real decisions.\n");
     for (question, finding) in [
@@ -418,7 +427,10 @@ fn print_report(report: &Report) {
     ] {
         println!("{question}");
         // A "yes" about the publisher must never be read without its limit.
-        let limit = if std::ptr::eq(finding, &q.publisher) && finding.answer == Answer::Yes {
+        let limit = if std::ptr::eq(finding, &q.publisher)
+            && finding.answer == Answer::Yes
+            && report.confirmed_by.is_empty()
+        {
             " (signing time NOT confirmed)"
         } else {
             ""
@@ -433,6 +445,34 @@ fn print_report(report: &Report) {
     }
     if let Some(did) = &report.publisher_did {
         println!("Publisher DID: {did}");
+        let by: Vec<&str> = report
+            .confirmed_by
+            .iter()
+            .map(|by| match by {
+                ConfirmedBy::Address => "its own address",
+                ConfirmedBy::Approvers => "the approvers it names",
+                ConfirmedBy::List => "its list, which records this version",
+            })
+            .collect();
+        if by.is_empty() {
+            println!("Confirmed by: nothing beyond the signing keys");
+        } else {
+            println!("Confirmed by: {}", by.join(", and "));
+        }
+    }
+    if let Some(count) = &report.approvals {
+        println!(
+            "Approvals: {} given, {} needed. The DID names the approvers.",
+            count.given, count.needed
+        );
+    }
+    for (name, entry) in [("DID", &report.did_entry), ("list", &report.list_entry)] {
+        if let Some(entry) = entry {
+            println!(
+                "Newest {name} entry used: {}, dated {}. A later one could change the answers.",
+                entry.version_id, entry.time
+            );
+        }
     }
     if let Some(list) = &report.document_list {
         println!("Its list of documents: {list}");
@@ -451,7 +491,17 @@ fn print_report(report: &Report) {
             println!("     {link}: {}", change.did_listed_key);
         }
     }
-    print_warnings(&report.warnings);
+    if !report.warnings.is_empty() {
+        println!("\nWarnings:");
+        for warning in &report.warnings {
+            println!("  - [{}] {}", warning.code, warning.message);
+        }
+    }
+    if confirm {
+        println!(
+            "\nThis tool does not fetch anything. It trusts that you fetched the files just now."
+        );
+    }
     println!("\nThis does not say who is behind a DID, or that the document is true.");
 }
 
@@ -481,22 +531,24 @@ fn run_vhlog(history: &Path, witness: Option<&Path>, now: Option<&str>) -> Resul
 }
 
 fn main() -> ExitCode {
+    let status = |ok| {
+        if ok {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        }
+    };
     let result = match Cli::parse().command {
-        Command::Check(args) => run_check(args).map(|()| true),
-        Command::Address(args) => run_address(args).map(|()| true),
+        Command::Check(args) => run_check(*args),
         Command::Vhlog {
             history,
             witness,
             now,
-        } => run_vhlog(&history, witness.as_deref(), now.as_deref()),
-        Command::Test { dir } => cases::run(&dir),
+        } => run_vhlog(&history, witness.as_deref(), now.as_deref()).map(status),
+        Command::Test { dir } => cases::run(&dir).map(status),
     };
-    match result {
-        Ok(true) => ExitCode::SUCCESS,
-        Ok(false) => ExitCode::FAILURE,
-        Err(message) => {
-            eprintln!("vh: {message}");
-            ExitCode::from(2)
-        }
-    }
+    result.unwrap_or_else(|message| {
+        eprintln!("vh: {message}");
+        ExitCode::from(2)
+    })
 }

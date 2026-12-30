@@ -4,7 +4,7 @@
 
 The key words **MAY**, **MUST**, **MUST NOT** and **SHOULD** are to be interpreted as described in BCP 14 [[spec:RFC2119]] [[spec:RFC8174]] when, and only when, they appear in all capitals, as shown here.
 
-Each rule ends with the test cases that exercise it: `T` for `test-cases`, `A` for `address-cases`, `L` for `list-cases` and `V` for `did-vh-cases`. **Untested** marks what no case covers. Rules 1 to 26 describe what the checker does today. The names `publisher`, `DocumentList`, `records`, `includes` and `DocumentApprovers` are provisional.
+Each rule ends with the test cases that exercise it: `T` for `test-cases`, `A` for `address-cases`, `L` for `list-cases` and `V` for `did-vh-cases`. **Untested** marks what no case covers. Rules 1 to 31 describe what the checker does today. The names `publisher`, `list-vh`, `DocumentList`, `records`, `includes`, `withdrawn` and `DocumentApprovers` are provisional.
 
 ### Common Rules
 
@@ -12,8 +12,8 @@ Each rule ends with the test cases that exercise it: `T` for `test-cases`, `A` f
 2. The [[ref: document history]] **MUST** be a doc-vh log. Entries before the first one that fails verification still count. That entry and all later ones do not. *(T10–T15, T26)*
 3. Every version record **MUST** have a `publisher` property: the DID, optionally followed by `?versionId=` and the `versionId` of an entry in its DID history. *(T01, T24)*
 4. The first entry fixes the publisher. Every later record **MUST** name the same DID. A version whose record names another DID is not published by either. *(T18, A35)*
-5. The DID **MUST** exist first: its first entry's `versionTime` **MUST NOT** be later than that of the document history's first entry. *(T45, L14)*
-6. The first record of a document history **SHOULD** cite a DID `versionId`. It contains a hash, so citing it shows the order without relying on a date. A cited version **MUST** be in the DID history and, in the base, **MUST** list the entry's signing keys. *(A33, A34, V01, V14. Untested with a list: a cited version that is not in the DID history.)*
+5. The DID **MUST** exist first. The first record of a document history **MUST** cite a DID `versionId`. That contains a hash, so nobody can cite it before the DID version exists. Without it, the publisher is "can't tell". *(T45, T54)*
+6. The cited version **MUST** be in the DID history and, in the base, **MUST** list the entry's signing keys. If the entry is dated before the version it cites, the date is wrong, and a verifier **MUST** warn. *(A33, A34, V01, V14, L14, L35)*
 7. A file is a recorded version only if the hash of its exact bytes is in a record's `files`. *(T01, T06, T07)*
 
 ### Base: Keys in the DID
@@ -29,13 +29,16 @@ These rules apply when the newest DID document the [[ref: verifier]] holds has n
 
 These rules replace rules 8 to 11 when the newest DID document the verifier holds has a `DocumentList` service.
 
-12. The DID document **MUST** have only one such service, and its `list` **MUST** be the log identifier of the [[ref: list]]. *(L01. Untested: two services, or one that can't be read.)*
-13. The list **MUST** be a doc-vh log with that identifier, and its first record **MUST** name the DID, without a `versionId`, as `publisher`. *(L12. Untested: a list that names another DID, or a `versionId`.)*
-14. A record in the list **MAY** have `records`, an array of objects. In each, `log` is a document's log identifier, and the optional `includes` is the `versionId` of an entry in that document's history. Records accumulate: a later entry adds to them and removes nothing. *(L01, L04, L05)*
-15. A document counts only if the list names its log identifier. Otherwise the publisher is "can't tell". Its signing keys need not be in the DID. *(L01–L03, L08, L09)*
-16. A copy of the document history **MUST** hold every entry the list `includes` for it. If it has a different entry at that number, that entry and all later ones are not from the publisher, and for earlier ones the publisher is "can't tell". If it ends before that entry, the publisher is "can't tell". *(L05–L07, L17. Untested: the earlier entries of a copy that differs.)*
+12. The DID document **MUST** have only one such service. Its `serviceEndpoint` is an object: `log` is the identifier of the [[ref: list]], starting `list-vh:`, and `src` is where to get it, at `<src>/list.jsonl`, with its approvals at `<src>/list-witness.json`. *(L01. Untested: two services, or one that can't be read.)*
+13. The list **MUST** be a VH Log with that identifier. The `state` of each entry **MUST** have `publisher`, which names the DID, and `records`, an array that may be empty. The first entry **MUST** cite a DID `versionId`. *(L01, L12. Untested: a list that names another DID, or cites no version.)*
+14. Each record has `log`, a document's log identifier, and **MAY** have `includes` or `withdrawn`. Records accumulate: a later entry adds to them and removes nothing. *(L01, L04, L05)*
+15. A document counts only if the list names it. Otherwise the publisher is "can't tell". Its signing keys need not be in the DID. *(L01–L03, L08, L09)*
+16. `includes` is a [[ref: checkpoint]]: the `versionId` of a good entry in the document's history. That entry and all before it count, in any copy that holds it. If a copy has a different entry at that number, that entry and all later ones are not from the publisher. Anything else in a copy that lacks a checkpoint is "can't tell". A publisher **SHOULD** add checkpoints regularly. *(L05–L07, L17, L27. Untested: the earlier entries of a copy that differs.)*
 17. If the list is missing, forked, or has entries that do not count, the publisher is "can't tell". The verifier **MUST NOT** fall back to rules 8 to 11. *(L10, L11, L13)*
-18. The list **SHOULD** require a witness from its first entry. The DID **SHOULD** name its list before it lists any key under `assertionMethod`. *(L10. The second part is untested.)*
+18. Every entry of the list **MUST** need a witness, its [[ref: approver]]. An approver's key **MUST NOT** also sign the list. A list that breaks this rule confirms nothing. *(L10, L34, L36, L37)*
+19. A publisher that starts with a list **MUST** name it in the DID before the DID lists any key under `assertionMethod`. A publisher that moves up from the base cannot, so an old copy of its DID history can hide the list. A verifier **MUST** warn of that. *(L19, L35, L39)*
+20. `"withdrawn": true` takes a document off the list for good. Entries that a checkpoint covers still count, with a warning. For all others the publisher is "can't tell". *(L28, L29)*
+21. A list ends when it is deactivated, or when the copy given lacks an entry that its `heartbeat` promised. An entry dated from then on is "can't tell", unless a checkpoint covers it. Earlier entries still count, and the verifier **MUST** warn. *(L30–L33)*
 
 #### Example
 
@@ -46,9 +49,11 @@ The service in the DID document:
 ```json
 {
   "id": "#documents",
-  "type": "DocumentList",
-  "serviceEndpoint": "https://publisher.example/list.jsonl",
-  "list": "doc-vh:QmP6C6JDaj5AGzhfxggHArgJ2cQiGg8UBgVMRjULWpwYT2"
+  "serviceEndpoint": {
+    "log": "list-vh:QmPZahsPJZZ3TbFiozGsKECejXTLAbKNXZr9NALrBxwu4s",
+    "src": "https://publisher.example/list"
+  },
+  "type": "DocumentList"
 }
 ```
 
@@ -56,15 +61,16 @@ The `state` of the list entry that names the document:
 
 ```json
 {
-  "version": "list",
-  "status": "current",
-  "title": "Documents",
-  "publisher": "did:webvh:QmSG2v8LWo12r7LCeXBtMM2WCkBx27MLVLXgnbGfjtJjDX:publisher.example",
+  "publisher": "did:webvh:QmVLMYnDp6VP94cyqWSJZMZuWXK7wYdjubALckzYa6HJbP:publisher.example",
   "records": [
-    { "log": "doc-vh:QmauZESkB8427D8z343e4frzUN14nfUZoL1josFWMUWEiU" }
+    {
+      "log": "doc-vh:QmdD5NdpKf18ZCdigAQrqgfmWBN8oMbDJC4yvGav33tbrM"
+    }
   ]
 }
 ```
+
+A record that adds a checkpoint has `includes` beside `log`, such as `"includes": "3-Qm…"`.
 
 The `state` of the document history entry that records version 1.0. A document in the base has the same form:
 
@@ -73,31 +79,41 @@ The `state` of the document history entry that records version 1.0. A document i
   "version": "1.0",
   "status": "final",
   "title": "Widget Safety Notice",
-  "publisher": "did:webvh:QmSG2v8LWo12r7LCeXBtMM2WCkBx27MLVLXgnbGfjtJjDX:publisher.example",
+  "publisher": "did:webvh:QmVLMYnDp6VP94cyqWSJZMZuWXK7wYdjubALckzYa6HJbP:publisher.example",
   "files": [
     {
-      "hash": "QmevYzqBuT3DjDBLDndwmhDq8LdPF1ryA1QD7aCpRU4hAt",
+      "hash": "QmZnm2mkwvmowu2boNL1UHk1ZfCP3pmNwF6L34cgw1SzWx",
       "mediaType": "text/markdown"
     }
   ]
 }
 ```
 
+The first entry of that history cites the DID version that names the list:
+
+```json
+{
+  "publisher": "did:webvh:QmVLMYnDp6VP94cyqWSJZMZuWXK7wYdjubALckzYa6HJbP:publisher.example?versionId=2-QmYdXCMRH9sfYUQoteCW6gSJVakmBU2HZu3YSVzYyT9ngS"
+}
+```
+
 ### Verifying
 
-19. A verifier **MUST** answer each of these separately, as "yes", "no" or "can't tell", with a reason: what the file is, which version it is, which DID published it, what changed and who signed each change, and whether saved files were enough. *(All T cases)*
-20. From saved files alone, a verifier **MUST NOT** answer that a version is the newest. *(T01, T13)*
-21. If two copies of one history both verify but differ, the verifier **MUST NOT** rely on either. *(T32, T40, L13, V07)*
-22. In the base, if the DID history given ends before an entry and never lists its key, the publisher is "can't tell", not "no". The same applies, in both levels, to an entry dated at or after the time a did:vh DID's `heartbeat` promised a newer DID entry, if the copy given has none. *(T48–T50, V12, V13. The heartbeat is untested with a list.)*
-23. A verifier **MUST** say that each `versionTime` is the signer's own claim. *(T01)*
+22. A verifier **MUST** answer each of these separately, as "yes", "no" or "can't tell", with a reason: what the file is, which version it is, which DID published it, what changed and who signed each change, and whether saved files were enough. *(All T cases)*
+23. From saved files alone, a verifier **MUST NOT** answer that a version is the newest. *(T01, T13)*
+24. If two copies of one history both verify but differ, the verifier **MUST NOT** rely on either. *(T32, T40, L13, V07)*
+25. In the base, if the DID history given ends before an entry and never lists its key, the publisher is "can't tell", not "no". The same applies, in both levels, to an entry dated at or after the time a did:vh DID's `heartbeat` promised a newer DID entry, if the copy given has none. *(T48–T50, V12, V13. The DID's heartbeat is untested with a list.)*
+26. A verifier **MUST** say that each `versionTime` is the signer's own claim, and which DID and list entries its answer relied on. *(T01)*
+27. A reader **MAY** give the DID they expect. Any other publisher is then a "no". *(T51–T53)*
+28. In the base, a DID **MAY** name approvers in one `DocumentApprovers` service, whose `witness` property has the form of the VH Log `witness` parameter. The publisher is then "yes" only if the threshold of the approvers in the newest DID document have approved the file's entry or a later one. Their proofs are in `doc-witness.json`. If the DID also names a list, these approvers are not used, and the verifier **MUST** warn. *(T55, T56, A19–A32, L38, V17–V19)*
 
 ### Confirming a File
 
-This check is optional. It confirms a file by more than its signing keys: against the publisher's website, or by approvers or a list. A did:webvh DID gives that website. A did:vh DID gives none, so only approvers or a list can confirm its files, and it **SHOULD** name approvers.
+This check is optional. It asks for more than the signing keys: the publisher is "yes" only if the publisher's website, the approvers of rule 28 or a checkpoint confirms the file. A did:webvh DID gives that website. A did:vh DID gives none, so a did:vh DID without a list **SHOULD** name approvers.
 
-24. The document's text **MUST** name its DID on a line starting `Published by: ` and **MUST** contain its log identifier. A line starting `History address: ` **MAY** give the location of the document history. With did:webvh, that location **MUST** be under the one the DID gives. With did:vh, the line is only a hint and confirms nothing. *(A13, A36, V16. Untested for files that are not text.)*
-25. With did:webvh, the verifier gets both histories from the location the DID gives. It confirms the file only if the document history there records it and the rules above are met. Otherwise the publisher is "can't tell", or "no" where a rule above says so. With did:vh, or without the address, a file is confirmed only by rule 26, or by a list that `includes` its entry or a later one, wherever the histories came from. The verifier **MUST NOT** then answer that it is the newest. *(A01–A16, L20–L24, V16, V20)*
-26. A DID **MAY** name approvers in one `DocumentApprovers` service, whose `witness` property has the form of the VH Log `witness` parameter. A file is then confirmed only if the threshold of the approvers in the newest DID document have approved its entry or a later one. Their proofs are in `doc-witness.json`, and are enough without the address. *(A19–A32, V17–V19. Untested together with a list.)*
+29. The document's text **MUST** name its DID on a line starting `Published by: ` and **MUST** contain its log identifier. For a file that is not text, the reader gives the DID. A line starting `History address: ` **MAY** give the location of the document history. With did:webvh, that location **MUST** be under the one the DID gives. With did:vh, the line is only a hint and confirms nothing. *(A13, A36, V16. Untested at a website for files that are not text.)*
+30. With did:webvh, the verifier gets both histories from the location the DID gives. The website confirms the file only if the document history there records it and the rules above are met. *(A01–A16, L20, L23, L24)*
+31. Approvals and checkpoints are enough without the website, wherever the files came from. The verifier **MUST NOT** then answer that the version is the newest. *(A20, L21, L22, V16, V20)*
 
 ### Proposed Additions
 

@@ -29,16 +29,21 @@ pub struct PublisherProperty;
 
 impl PublisherNaming for PublisherProperty {
     fn publisher(&self, version_record: &Value) -> Option<Publisher> {
-        let text = version_record.get("publisher")?.as_str()?;
-        let (did, version_id) = match text.split_once("?versionId=") {
-            Some((did, version_id)) => (did, Some(version_id.to_string())),
-            None => (text, None),
-        };
-        Some(Publisher {
-            did: did.to_string(),
-            version_id,
-        })
+        publisher_in(version_record)
     }
+}
+
+/// Reads the `publisher` property. A signed list has it too.
+pub fn publisher_in(record: &Value) -> Option<Publisher> {
+    let text = record.get("publisher")?.as_str()?;
+    let (did, version_id) = match text.split_once("?versionId=") {
+        Some((did, version_id)) => (did, Some(version_id.to_string())),
+        None => (text, None),
+    };
+    Some(Publisher {
+        did: did.to_string(),
+        version_id,
+    })
 }
 
 /// Question 2, **decided**: the DID comes before the document. It must exist
@@ -46,8 +51,9 @@ impl PublisherNaming for PublisherProperty {
 /// history's first entry. No later entry can take over a history started with an unlisted key.
 ///
 /// `first` is the lookup of that key in the DID document as it stood at the
-/// first entry's date. A DID entry with that same time counts. Both dates are
-/// the signers' own claims.
+/// first entry's date, and in the DID version the entry must cite. A DID entry
+/// with that same time counts. The dates are the signers' own claims. The cited
+/// version is not: its identifier holds a hash.
 ///
 /// `None` means the rule does not limit the answer to "which DID published it?".
 pub fn first_key_listed_before_history(first: &Listing) -> Option<(Answer, String)> {

@@ -75,7 +75,7 @@
     </div>
     <div>
       <h3 class="heading-3">With a list: many documents</h3>
-      <p>The DID names one signed list, once. The list names each document by its permanent ID. Each document's history then looks after its own keys.</p>
+      <p>The DID names one signed list, once. The list names each document by its permanent ID. Every change to the list needs an approver with a separate key. Each document's history then looks after its own keys.</p>
       <p><b>Suits</b> an organization. New documents, versions and keys need no change to the DID.</p>
     </div>
   </div>
@@ -85,7 +85,7 @@
   <ol class="process">
     <li><b>Request.</b> The program owner asks to publish a document, and approves its exact text.</li>
     <li><b>Check.</b> The team that runs the DID confirms the owner's authority, and signs what the owner approved.</li>
-    <li><b>Endorse.</b> The team adds the document to the list, and an independent approver signs that change. Anyone can check this endorsement.</li>
+    <li><b>Endorse.</b> The team adds the document to the list, and an approver signs that change with a separate key. It could be records management, information security or an outside auditor. Anyone can check this endorsement.</li>
     <li><b>Release.</b> The web team puts the signed files on the website. It holds no keys.</li>
   </ol>
 </section>
@@ -141,6 +141,8 @@
     <div><dt>A document signed with another key in the DID, but not on the list</dt><dd>{{list 08}}</dd></div>
     <div><dt>A document on the list, without the approver's signature</dt><dd>{{list 10}}</dd></div>
     <div><dt>A version rewritten with a stolen key, after the list records the last good entry</dt><dd>{{list 17}}</dd></div>
+    <div><dt>A false document added to the list with a stolen list key, without the approver</dt><dd>{{list 34}}</dd></div>
+    <div><dt>A version published before the list was closed</dt><dd>{{list 30}}</dd></div>
   </dl>
   <p>{{total passed}} of our {{total cases}} test cases give the right answer. The other {{total open}} are <a href="#limits">known limits</a>. <a href="https://github.com/jordanforge-ca/verifiable-history-tools/tree/main/list-cases">Files for the list</a></p>
 
@@ -171,6 +173,7 @@
       <ul>
         <li>In saved files alone, a false version signed with a stolen key can look genuine. Checking the publisher's address stops that, unless the website is broken into too. Approvers, or a list that records the last good entry, protect further.</li>
         <li>An old copy of the DID's history or the list can hide a later change.</li>
+        <li>The checker sees that an approver's key is a separate one. It can't see who holds it.</li>
         <li>A website that is broken into can show an old version as the newest.</li>
         <li>A did:vh DID gives no web address to check. Only approvers or a list can then confirm a document.</li>
         <li>The websites in our tests were simulated with folders of files.</li>
@@ -207,8 +210,8 @@
     <h3 class="heading-2"><span class="number">3</span> Where should the list of documents be defined?</h3>
     <div class="columns">
       <div>
-        <p>In our test the list is itself a doc-vh history, so it has versions, pre-rotation and witnesses too.</p>
-        <p><b>What we'd like to know:</b> is a list like this a good approach, and which specification should define it?</p>
+        <p>In our test the list is a VH Log of its own kind, so it has pre-rotation and witnesses too. The DID points to it the way VH Log's whois example does.</p>
+        <p><b>What we'd like to know:</b> is a list like this a good approach, and which specification should define it? When a document is taken off the list, should its earlier versions stop counting too?</p>
       </div>
       <div>
         <p class="label">In the DID</p>

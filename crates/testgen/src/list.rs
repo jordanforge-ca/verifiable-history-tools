@@ -8,6 +8,7 @@ use crate::sign::{Did, Key, Log, Style, Version, jsonl};
 use crate::{Case, NOW, PUBLISHER, YEARS_LATER, record, text};
 
 const FALSE: &str = "The widget is safe in water.";
+const STRAY: &str = "# Widget Safety Notice\n\nNobody asked for this.\n";
 
 fn document_key(i: u8) -> Key {
     Key::ml_dsa(&format!("document key {i}"))
@@ -21,9 +22,9 @@ fn next(key: &Key) -> Value {
     json!({ "nextKeyHashes": [key.hash()] })
 }
 
-/// The version record of a list. `records` are the ones this entry adds.
+/// The state of a list entry. `records` are the ones this entry adds.
 fn listing(did: &str, records: Value) -> Value {
-    json!({ "version": "list", "status": "current", "title": "Documents", "publisher": did, "records": records })
+    json!({ "publisher": did, "records": records })
 }
 
 fn needs_approver(approver: &Key) -> Value {
@@ -47,9 +48,12 @@ struct Document {
     v3: String,
 }
 
-async fn document(did: &str, first_key: u8, extra: Value) -> Document {
+/// `cites` is the publisher as the first entry names it: the DID, with the
+/// version it cites.
+async fn document(cites: &str, first_key: u8, extra: Value) -> Document {
+    let did = cites.split('?').next().expect("a DID");
     let k: Vec<Key> = (first_key..first_key + 5).map(document_key).collect();
-    let mut first = record(did, "1.0", "draft", "");
+    let mut first = record(cites, "1.0", "draft", "");
     first.as_object_mut().expect("an object").remove("files");
     let mut log = Log::start("2025-02-01T09:00:00Z", first, &[&k[1]], extra, &k[0]).await;
     let v1 = named(did, &log.scid, "1.0", "Check the widget before use.");
@@ -75,6 +79,8 @@ async fn document(did: &str, first_key: u8, extra: Value) -> Document {
 struct Publisher {
     id: String,
     did: String,
+    /// The DID, citing each of its versions in turn.
+    cites: [String; 3],
     /// Names two documents.
     list: Log,
     /// The same list, after it also recorded a good entry of the widget
@@ -90,45 +96,78 @@ fn credential_key() -> Key {
     Key::ml_dsa("credential key")
 }
 
-async fn publisher() -> Publisher {
+#[derive(Clone, Copy, PartialEq)]
+enum Setup {
+    /// The DID names its list before it lists any key.
+    ListFirst,
+    /// The publisher started without a list, so the DID listed a key first.
+    MovedUp,
+    /// The list needs no approver, which is against the rules.
+    NoApprover,
+    /// The list's approver also signs the list, which is against the rules.
+    SelfApproved,
+    /// The DID also names approvers for its documents.
+    ApproversInDid,
+}
+
+async fn publisher(setup: Setup) -> Publisher {
     let controller = Key::ml_dsa("DID update key");
-    let approver = Key::ml_dsa("list approver key");
+    let approver = match setup {
+        Setup::SelfApproved => list_key(1),
+        _ => Key::ml_dsa("list approver key"),
+    };
+    let credential = credential_key();
+    let before: &[&Key] = match setup {
+        Setup::MovedUp => &[&credential],
+        _ => &[],
+    };
     let mut did = Did::create(
         "2025-01-05T09:00:00Z",
         Version::V1_1,
         PUBLISHER,
         &controller,
-        &[&credential_key()],
+        before,
         Style::Reference,
         None,
     )
     .await;
     let id = did.id.clone();
+    let from = did.cites(1);
     let mut list = Log::start(
         "2025-01-06T09:00:00Z",
-        listing(&id, json!([])),
+        listing(&from, json!([])),
         &[&list_key(1)],
-        needs_approver(&approver),
+        match setup {
+            Setup::NoApprover => json!({}),
+            _ => needs_approver(&approver),
+        },
         &list_key(0),
     )
     .await;
-    // The only change the DID ever needs.
+    // The only change the DID needs for its documents, however many.
     did.services = vec![json!({
         "id": "#documents",
         "type": "DocumentList",
-        "serviceEndpoint": "https://publisher.example/list.jsonl",
-        "list": format!("doc-vh:{}", list.scid),
+        "serviceEndpoint": {
+            "log": format!("list-vh:{}", list.scid),
+            "src": "https://publisher.example/list",
+        },
     })];
-    did.update(
-        "2025-01-06T10:00:00Z",
-        &controller,
-        &[&credential_key()],
-        None,
-    )
-    .await;
+    if setup == Setup::ApproversInDid {
+        did.services.push(json!({
+            "id": "#document-approvers",
+            "type": "DocumentApprovers",
+            "serviceEndpoint": "https://publisher.example/",
+            "witness": needs_approver(&Key::ml_dsa("approver A"))["witness"],
+        }));
+    }
+    did.update("2025-01-06T10:00:00Z", &controller, before, None)
+        .await;
+    did.update("2025-01-07T09:00:00Z", &controller, &[&credential], None)
+        .await;
 
-    let widget = document(&id, 0, json!({})).await;
-    let cable = document(&id, 10, json!({})).await;
+    let widget = document(&did.cites(2), 0, json!({})).await;
+    let cable = document(&did.cites(2), 10, json!({})).await;
     for (at, document, key) in [
         ("2025-02-01T09:00:02Z", &widget, 1),
         ("2025-03-01T09:00:00Z", &cable, 2),
@@ -142,33 +181,68 @@ async fn publisher() -> Publisher {
         )
         .await;
     }
-    let mut recording = list.clone();
-    recording
-        .append(
-            "2025-07-01T09:00:00Z",
-            listing(
-                &id,
-                json!([{
-                    "log": format!("doc-vh:{}", widget.log.scid),
-                    "includes": widget.log.version_id(3),
-                }]),
-            ),
-            next(&list_key(4)),
-            &list_key(3),
-        )
-        .await;
-    Publisher {
+    let mut p = Publisher {
         id,
         did: did.jsonl(),
+        cites: [1, 2, 3].map(|n| did.cites(n)),
+        recording: list.clone(),
         list,
-        recording,
         approver,
         widget,
         cable,
-    }
+    };
+    p.recording = p
+        .listed(&p.list, "2025-07-01T09:00:00Z", p.checkpoint(3), json!({}))
+        .await;
+    p
 }
 
 impl Publisher {
+    /// A record of entry `number` of the widget document's history as good.
+    fn checkpoint(&self, number: usize) -> Value {
+        json!({
+            "log": format!("doc-vh:{}", self.widget.log.scid),
+            "includes": self.widget.log.version_id(number),
+        })
+    }
+
+    /// The list with one more entry, signed with its next key. That entry adds
+    /// `added`, unless it is null.
+    async fn listed(&self, list: &Log, at: &str, added: Value, parameters: Value) -> Log {
+        let mut list = list.clone();
+        let key = u8::try_from(list.lines.len()).expect("a short list");
+        let records = match added {
+            Value::Null => json!([]),
+            record => json!([record]),
+        };
+        let mut all = next(&list_key(key + 1));
+        for (name, value) in parameters.as_object().expect("an object") {
+            all[name] = value.clone();
+        }
+        list.append(at, listing(&self.id, records), all, &list_key(key))
+            .await;
+        list
+    }
+
+    /// A document that nobody asked for, started with the key the DID lists for
+    /// something else. `cites` is a DID version that lists it.
+    async fn stray(&self, cites: &str) -> Log {
+        Log::start(
+            "2025-03-01T09:00:00Z",
+            record(cites, "1.0", "final", STRAY),
+            &[&document_key(20)],
+            json!({}),
+            &credential_key(),
+        )
+        .await
+    }
+
+    /// The DID history as it was after its first entry.
+    fn did_as_created(&self) -> String {
+        let first = self.did.lines().next().expect("an entry");
+        jsonl(&[first.to_string()])
+    }
+
     async fn approvals(&self, list: &Log) -> String {
         list.witness_file(&self.approver, list.lines.len()).await
     }
@@ -214,11 +288,13 @@ impl Publisher {
 }
 
 pub async fn cases() -> Vec<Case> {
-    let p = publisher().await;
+    let p = publisher(Setup::ListFirst).await;
     let mut cases = registered(&p).await;
     cases.extend(not_registered(&p).await);
     cases.extend(stolen_keys(&p).await);
     cases.extend(at_address(&p).await);
+    cases.extend(checkpoints_and_endings(&p).await);
+    cases.extend(setups(&p).await);
     cases
 }
 
@@ -325,28 +401,15 @@ async fn registered(p: &Publisher) -> Vec<Case> {
 
 async fn not_registered(p: &Publisher) -> Vec<Case> {
     // Another key in the DID starts a document of its own.
-    let stray = Log::start(
-        "2025-03-01T09:00:00Z",
-        record(
-            &p.id,
-            "1.0",
-            "final",
-            "# Widget Safety Notice\n\nNobody asked for this.\n",
-        ),
-        &[&document_key(20)],
-        json!({}),
-        &credential_key(),
-    )
-    .await;
-    let stray_file = "# Widget Safety Notice\n\nNobody asked for this.\n";
-    let unlisted = document(&p.id, 30, json!({})).await;
+    let stray = p.stray(&p.cites[2]).await;
+    let unlisted = document(&p.cites[1], 30, json!({})).await;
 
     // Someone else's list, naming the same document.
     let stranger = Key::ml_dsa("other party document key");
     let widget = format!("doc-vh:{}", p.widget.log.scid);
     let other_list = Log::start(
         "2025-01-06T09:00:00Z",
-        listing(&p.id, json!([{ "log": widget }])),
+        listing(&p.cites[0], json!([{ "log": widget }])),
         &[&Key::ml_dsa("other party next key")],
         json!({}),
         &stranger,
@@ -365,7 +428,7 @@ async fn not_registered(p: &Publisher) -> Vec<Case> {
         .await;
 
     // A document dated before its DID.
-    let mut early = record(&p.id, "1.0", "final", stray_file);
+    let mut early = record(&p.cites[1], "1.0", "final", STRAY);
     early["title"] = json!("Early notice");
     let early = Log::start(
         "2025-01-02T09:00:00Z",
@@ -406,7 +469,7 @@ async fn not_registered(p: &Publisher) -> Vec<Case> {
                 "A key the DID lists for something else starts a document",
                 "Being in the DID is not enough. The list does not name this document.",
             ],
-            stray_file,
+            STRAY,
             &stray,
             &p.list,
             "y???y",
@@ -485,15 +548,16 @@ async fn not_registered(p: &Publisher) -> Vec<Case> {
         p.check(
             [
                 "14-document-dated-before-its-did",
-                "The list names a document that is dated before the DID existed",
-                "The DID still comes first.",
+                "The list names a document that is dated before the DID version it cites",
+                "Nobody could have cited that version so early, so the date is wrong. The list still vouches for the document.",
             ],
-            stray_file,
+            STRAY,
             &early,
             &early_list,
-            "y?nny",
+            "y?yyy",
         )
-        .await,
+        .await
+        .warns(&["dated-before-cited-did-version"]),
     ]
 }
 
@@ -509,37 +573,24 @@ async fn stolen_keys(p: &Publisher) -> Vec<Case> {
         )
         .await;
 
-    // The DID as it was before it named the list, and a document started with
-    // the key it lists for something else.
-    let mut old_did = p
+    // The DID as it was before it named the list.
+    let moved_up = publisher(Setup::MovedUp).await;
+    let mut old_did = moved_up
         .check(
             [
                 "19-old-did-history-hides-the-list",
-                "An old DID history from before the list, and another key it lists",
-                "Not solved. Without the list, any key the DID lists may publish. A DID that names its list before it lists other keys is not open to this.",
+                "A publisher that listed a key before it had a list, and an old DID history from that time",
+                "Not solved. Without the list, that key may publish. A DID that names its list before it lists any key is not open to this (case 35).",
             ],
-            "# Widget Safety Notice\n\nNobody asked for this.\n",
-            &Log::start(
-                "2025-03-01T09:00:00Z",
-                record(
-                    &p.id,
-                    "1.0",
-                    "final",
-                    "# Widget Safety Notice\n\nNobody asked for this.\n",
-                ),
-                &[&document_key(20)],
-                json!({}),
-                &credential_key(),
-            )
-            .await,
-            &p.list,
+            STRAY,
+            &moved_up.stray(&moved_up.cites[0]).await,
+            &moved_up.list,
             "y????",
         )
         .await
         .warns(&["did-history-ends-before-entry"])
         .open("a signed list of documents");
-    let first: Vec<String> = p.did.lines().take(1).map(str::to_string).collect();
-    old_did.files[2].1 = jsonl(&first);
+    old_did.files[2].1 = moved_up.did_as_created();
 
     vec![
         p.check(
@@ -652,7 +703,7 @@ async fn at_address(p: &Publisher) -> Vec<Case> {
 
     // A document whose own history needs an approver for every version.
     let owner = Key::ml_dsa("document approver key");
-    let strict = document(&p.id, 40, needs_approver(&owner)).await;
+    let strict = document(&p.cites[1], 40, needs_approver(&owner)).await;
     let mut strict_list = p.list.clone();
     strict_list
         .append(
@@ -787,4 +838,249 @@ async fn at_address(p: &Publisher) -> Vec<Case> {
         )
         .file("address/doc-witness.json", owner_approved),
     ]
+}
+
+/// More than one checkpoint, documents taken off the list, and lists that end.
+async fn checkpoints_and_endings(p: &Publisher) -> Vec<Case> {
+    let nothing = json!({});
+    let widget = format!("doc-vh:{}", p.widget.log.scid);
+    let withdrawn = || json!({ "log": widget, "withdrawn": true });
+    let again = p
+        .listed(
+            &p.recording,
+            "2025-10-01T09:00:00Z",
+            p.checkpoint(4),
+            nothing.clone(),
+        )
+        .await;
+    let off = p
+        .listed(
+            &p.list,
+            "2025-08-01T09:00:00Z",
+            withdrawn(),
+            nothing.clone(),
+        )
+        .await;
+    let recorded_then_off = p
+        .listed(&p.recording, "2025-08-01T09:00:00Z", withdrawn(), nothing)
+        .await;
+    let closed = p
+        .listed(
+            &p.list,
+            "2025-08-01T09:00:00Z",
+            Value::Null,
+            json!({ "deactivated": true, "nextKeyHashes": [] }),
+        )
+        .await;
+    let silent = p
+        .listed(
+            &p.list,
+            "2025-05-01T09:00:00Z",
+            Value::Null,
+            json!({ "heartbeat": "P3M" }),
+        )
+        .await;
+    let through_v2 = p.widget.log.first_entries(3);
+
+    vec![
+        p.check(
+            [
+                "27-second-checkpoint-keeps-older-copies",
+                "The list records two entries, and an older copy has a history with only the first",
+                "Recording a newer entry takes nothing away from copies saved before it.",
+            ],
+            &p.widget.v2,
+            &through_v2,
+            &again,
+            "y?yyy",
+        )
+        .await
+        .expect("recordedByList", true),
+        p.check(
+            [
+                "28-document-taken-off-the-list",
+                "The document was taken off the list, which records none of its entries",
+                "Nothing shows which of its versions the publisher still stands behind.",
+            ],
+            &p.widget.v2,
+            &p.widget.log,
+            &off,
+            "yn??y",
+        )
+        .await
+        .warns(&["document-withdrawn"]),
+        p.check(
+            [
+                "29-recorded-version-of-a-document-taken-off",
+                "The same, but the list had recorded this version first",
+                "The publisher did publish it, so the answer stays yes, with a warning.",
+            ],
+            &p.widget.v2,
+            &p.widget.log,
+            &recorded_then_off,
+            "yny?y",
+        )
+        .await
+        .expect("recordedByList", true)
+        .warns(&["document-withdrawn"]),
+        p.check(
+            [
+                "30-list-closed-after-this-version",
+                "A version dated before the list was closed",
+                "Closing a list does not undo what it named. The reader gets a warning.",
+            ],
+            &p.widget.v2,
+            &through_v2,
+            &closed,
+            "y?yyy",
+        )
+        .await
+        .warns(&["list-ended"]),
+        p.check(
+            [
+                "31-version-dated-after-the-list-closed",
+                "A version dated after the list was closed",
+                "A closed list vouches for nothing new.",
+            ],
+            &p.widget.v3,
+            &p.widget.log,
+            &closed,
+            "y???y",
+        )
+        .await
+        .warns(&["list-ended"]),
+        p.check(
+            [
+                "32-version-after-a-missed-list-heartbeat",
+                "The list promised a new entry every three months, and this version is dated after it stopped",
+                "The copy of the list is out of date, or the list was abandoned. Older versions still count.",
+            ],
+            &p.widget.v3,
+            &p.widget.log,
+            &silent,
+            "y???y",
+        )
+        .await
+        .warns(&["list-ended"]),
+        p.check(
+            [
+                "33-version-before-a-missed-list-heartbeat",
+                "The same list, and a version dated before it stopped",
+                "It was made while the list was kept up, so it still counts.",
+            ],
+            &p.widget.v2,
+            &through_v2,
+            &silent,
+            "y?yyy",
+        )
+        .await
+        .warns(&["list-ended"]),
+    ]
+}
+
+/// How a DID and its list are set up, and what that prevents.
+async fn setups(p: &Publisher) -> Vec<Case> {
+    // A used list key names a false document. The approver never saw it.
+    let false_document = document(&p.cites[1], 50, json!({})).await;
+    let mut forged = p.list.first_entries(2);
+    let name = format!("doc-vh:{}", false_document.log.scid);
+    forged
+        .append(
+            "2025-03-01T09:00:00Z",
+            listing(&p.id, json!([{ "log": name }])),
+            json!({}),
+            &list_key(2),
+        )
+        .await;
+    let mut stolen = p
+        .check(
+            [
+                "34-stolen-list-key-without-the-approver",
+                "A stolen list key that was already used names a false document",
+                "The approver did not approve that entry, so it does not count.",
+            ],
+            &false_document.v3,
+            &false_document.log,
+            &forged,
+            "y????",
+        )
+        .await;
+    stolen.files[4].1 = p.approvals(&forged.first_entries(2)).await;
+
+    let mut old_did = p
+        .check(
+            [
+                "35-list-named-before-any-key",
+                "An old DID history from before the list, when the DID listed no key yet",
+                "The same attempt as case 19. With no key in it, the old DID history confirms nothing.",
+            ],
+            STRAY,
+            &p.stray(&p.cites[2]).await,
+            &p.list,
+            "y????",
+        )
+        .await;
+    old_did.files[2].1 = p.did_as_created();
+
+    let mut cases = vec![stolen, old_did];
+    for (setup, names, five) in [
+        (
+            Setup::NoApprover,
+            [
+                "36-list-without-an-approver",
+                "A list that needs no approver",
+                "One stolen list key could then name any document, so such a list is refused.",
+            ],
+            "y???n",
+        ),
+        (
+            Setup::SelfApproved,
+            [
+                "37-list-approver-also-signs-the-list",
+                "A list whose approver's key also signs the list",
+                "One key would then do both jobs. The checker sees only keys. Who holds them is the organization's policy.",
+            ],
+            "y???n",
+        ),
+    ] {
+        let q = publisher(setup).await;
+        let case = q
+            .check(names, &q.widget.v3, &q.widget.log, &q.list, five)
+            .await;
+        cases.push(case);
+    }
+
+    let q = publisher(Setup::ApproversInDid).await;
+    cases.push(
+        q.check(
+            [
+                "38-approvers-in-the-did-and-a-list",
+                "A DID that names a list, and approvers for its documents too",
+                "With a list, only the list's own approver counts. The others are not used, and the reader is told.",
+            ],
+            &q.widget.v3,
+            &q.widget.log,
+            &q.list,
+            "y?yyy",
+        )
+        .await
+        .warns(&["approvers-not-used"]),
+    );
+    let q = publisher(Setup::MovedUp).await;
+    cases.push(
+        q.check(
+            [
+                "39-list-added-to-an-older-did",
+                "A publisher that started without a list and added one later",
+                "It works, and the checker says what an old DID history could hide (case 19).",
+            ],
+            &q.widget.v3,
+            &q.widget.log,
+            &q.list,
+            "y?yyy",
+        )
+        .await
+        .warns(&["keys-listed-before-list"]),
+    );
+    cases
 }

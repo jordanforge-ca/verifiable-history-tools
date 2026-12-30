@@ -9,9 +9,12 @@ use crate::list::{DocumentList, ListFile, Registration};
 use crate::policy::{
     Policies, Publisher, Signing, did_history_ends_warning, first_key_listed_before_history,
 };
-use crate::report::{Answer, Change, CopyInfo, Finding, Questions, Report, Warning};
+use crate::report::{
+    Answer, ApprovalCount, Change, ConfirmedBy, CopyInfo, Finding, Questions, ReliedOn, Report,
+    Warning,
+};
 use crate::time::{self, Time};
-use crate::vhlog::{self, Entry, Log};
+use crate::vhlog::{self, Approvals, Entry, Log};
 
 /// Which version the reader is asking about.
 #[derive(Debug, Clone, Default)]
@@ -35,6 +38,8 @@ pub struct CheckInput<'a> {
     pub media_type: &'a str,
     pub history: &'a [u8],
     pub history_witness: Option<&'a [u8]>,
+    /// More approval files, for the approvers that a DID names.
+    pub approvals: Vec<&'a [u8]>,
     pub did_histories: Vec<&'a [u8]>,
     pub did_witnesses: Vec<&'a [u8]>,
     /// Copies of the list of documents, for a DID that names one. Other files
@@ -43,11 +48,11 @@ pub struct CheckInput<'a> {
     pub want: Want,
     /// The `doc-vh:<SCID>` the reader expects the history to be.
     pub log_id: Option<&'a str>,
+    /// The DID the reader expects to have published the document.
+    pub expected_did: Option<&'a str>,
     pub now: Time,
     pub evidence: Vec<Evidence<'a>>,
 }
-
-pub(crate) const APPROVERS_NOT_CHECKED: &str = "approvers-not-checked";
 
 /// What stands between one entry and the DID it names. In `listing`, "listed"
 /// means the DID stands behind the entry: through its keys, or its list.
@@ -72,11 +77,18 @@ fn by_list(
     policies: &Policies,
 ) -> Option<ByList> {
     let did = policies.naming.publisher(&log.entries[0].active_state)?.did;
-    let (name, list) = match select(histories, &did).ok()?.document_list() {
+    let history = select(histories, &did).ok()?;
+    let (name, list) = match history.document_list() {
         Ok(None) => return None,
         Ok(Some(name)) => (
             Some(name.to_string()),
-            DocumentList::find(name, &did, &input.lists, input.now),
+            DocumentList::find(
+                name,
+                &did,
+                |version| history.time_of(version).is_some(),
+                &input.lists,
+                input.now,
+            ),
         ),
         Err(why) => (None, Err(why)),
     };
@@ -152,6 +164,15 @@ pub fn check(input: &CheckInput<'_>, policies: &Policies) -> Report {
     });
     let register = Register::build(&log.entries);
 
+    let found = recorded.map(|i| (i, &log.entries[i]));
+    let approvals = match &by_list {
+        Some(_) => None,
+        None => links[0]
+            .did
+            .as_deref()
+            .and_then(|did| approvals(input, &log, recorded, did, &did_histories)),
+    };
+
     let copy = recorded.map(|index| {
         let entry = &log.entries[index];
         let record = entry.state.as_ref().expect("found by its files");
@@ -179,19 +200,41 @@ pub fn check(input: &CheckInput<'_>, policies: &Policies) -> Report {
 
     let what = identify(input, &log, copy.as_ref(), &mut warnings);
     let version = which_version(input, &log, copy.as_ref(), &register);
-    let (publisher, publisher_did) = publisher(
+    let (mut publisher, mut publisher_did) = publisher(
         input,
         &links,
-        recorded.map(|i| (i, &log.entries[i])),
+        found,
         &did_histories,
         by_list.is_some(),
         policies,
         &mut warnings,
     );
+    if publisher.answer == Answer::Yes
+        && let Some(refused) = refusal(&approvals, publisher_did.as_deref(), input.expected_did)
+    {
+        (publisher, publisher_did) = (refused, None);
+    }
     let recorded_by_list = publisher.answer == Answer::Yes
         && by_list.as_ref().is_some_and(|b| {
-            recorded.is_some_and(|i| b.registration.records(&log, log.entries[i].number))
+            found.is_some_and(|(_, entry)| b.registration.records(&log, entry.number))
         });
+    let mut confirmed_by = Vec::new();
+    if publisher.answer == Answer::Yes && approvals.is_some() {
+        confirmed_by.push(ConfirmedBy::Approvers);
+    }
+    if recorded_by_list {
+        confirmed_by.push(ConfirmedBy::List);
+    }
+    note_order(
+        &log,
+        links[0].did.as_deref(),
+        &did_histories,
+        policies,
+        &mut warnings,
+    );
+    if let (Some(by_list), Some(did)) = (&by_list, &links[0].did) {
+        note_list(by_list, did, &did_histories, &mut warnings);
+    }
     if by_list.is_some() && publisher.answer == Answer::Yes && !recorded_by_list {
         warnings.push(Warning::new(
             "version-not-recorded-by-list",
@@ -237,11 +280,138 @@ pub fn check(input: &CheckInput<'_>, policies: &Policies) -> Report {
         },
         copy,
         publisher_did,
+        confirmed_by,
+        approvals: approvals.and_then(Result::ok),
+        did_entry: links[0].did.as_ref().and_then(|did| {
+            let history = select(&did_histories, did).ok()?;
+            Some(relied_on(history.last_id(), history.last_time()))
+        }),
+        list_entry: by_list.as_ref().and_then(|b| {
+            let (version_id, at) = b.list.as_ref().ok()?.newest();
+            Some(relied_on(version_id, at))
+        }),
         document_list: by_list.and_then(|b| b.name),
         recorded_by_list,
         log_id: Some(format!("{}{}", docvh::PREFIX, log.scid)),
         changes,
         warnings,
+    }
+}
+
+fn relied_on(version_id: &str, at: Time) -> ReliedOn {
+    ReliedOn {
+        version_id: version_id.to_string(),
+        time: time::format(at),
+    }
+}
+
+/// How many of the approvers that the DID names approved the recorded version.
+/// `None` when it names none. `Err` when they cannot be read.
+fn approvals(
+    input: &CheckInput<'_>,
+    log: &Log,
+    recorded: Option<usize>,
+    did: &str,
+    histories: &[Result<DidHistory, String>],
+) -> Option<Result<ApprovalCount, String>> {
+    let rule = match select(histories, did).ok()?.document_approvers() {
+        Ok(rule) => rule?,
+        Err(why) => return Some(Err(why)),
+    };
+    let files: Vec<&[u8]> = input
+        .history_witness
+        .iter()
+        .chain(&input.approvals)
+        .copied()
+        .collect();
+    let given = recorded.map_or(0, |index| {
+        rule.approvals(&log.entries, index, &Approvals::read(&log.entries, &files))
+    });
+    Some(Ok(ApprovalCount {
+        needed: rule.threshold,
+        given,
+    }))
+}
+
+/// Why a publisher that the keys or the list show is still not a "yes".
+fn refusal(
+    approvals: &Option<Result<ApprovalCount, String>>,
+    found: Option<&str>,
+    expected: Option<&str>,
+) -> Option<Finding> {
+    if let (Some(found), Some(expected)) = (found, expected)
+        && found != expected
+    {
+        return Some(Finding::no(format!(
+            "{found} published it, not {expected}, the DID you expect"
+        )));
+    }
+    match approvals {
+        Some(Err(why)) => Some(Finding::cant_tell(why.clone())),
+        Some(Ok(count)) if count.given < count.needed => Some(Finding::cant_tell(format!(
+            "the DID says its documents need approval from {} approver(s), and this version has {}",
+            count.needed, count.given
+        ))),
+        _ => None,
+    }
+}
+
+/// A first entry dated before the DID version it cites has a false date.
+fn note_order(
+    log: &Log,
+    did: Option<&str>,
+    histories: &[Result<DidHistory, String>],
+    policies: &Policies,
+    warnings: &mut Vec<Warning>,
+) {
+    let first = &log.entries[0];
+    let cited = policies.naming.publisher(&first.active_state);
+    let cited = cited.and_then(|p| p.version_id);
+    if let (Some(did), Some(cited)) = (did, cited)
+        && let Ok(history) = select(histories, did)
+        && history
+            .time_of(&cited)
+            .is_some_and(|at| first.version_time < at)
+    {
+        warnings.push(Warning::new(
+            "dated-before-cited-did-version",
+            "The first entry is dated before the DID version it cites, so that date can't be right.",
+        ));
+    }
+}
+
+fn note_list(
+    by_list: &ByList,
+    did: &str,
+    histories: &[Result<DidHistory, String>],
+    warnings: &mut Vec<Warning>,
+) {
+    if by_list.registration.withdrawn {
+        warnings.push(Warning::new(
+            "document-withdrawn",
+            "The publisher took this document off its list.",
+        ));
+    }
+    if by_list.list.as_ref().is_ok_and(DocumentList::ended) {
+        warnings.push(Warning::new(
+            "list-ended",
+            "The DID's list was closed, or the copy given lacks an entry it promised. It says nothing about versions dated after that.",
+        ));
+    }
+    let Ok(history) = select(histories, did) else {
+        return;
+    };
+    if !matches!(history.document_approvers(), Ok(None)) {
+        warnings.push(Warning::new(
+            "approvers-not-used",
+            "The DID names approvers for its documents and also a list. With a list, only the list's own approvers count.",
+        ));
+    }
+    if history.listed_keys_before_list() {
+        warnings.push(Warning::new(
+            "keys-listed-before-list",
+            "The DID listed keys before it named its list. A reader with a DID history from before then would not know about the list.",
+        ));
     }
 }
 
@@ -265,6 +435,10 @@ fn unusable_history(reason: String, warnings: Vec<Warning>) -> Report {
         },
         copy: None,
         publisher_did: None,
+        confirmed_by: Vec::new(),
+        approvals: None,
+        did_entry: None,
+        list_entry: None,
         document_list: None,
         recorded_by_list: false,
         log_id: None,
@@ -395,12 +569,26 @@ fn link_entry(
             (Some(by_list), Ok(history)) => {
                 let cited = publisher.version_id.as_deref();
                 match history.in_use(&publisher.did, entry.version_time, cited) {
-                    Listing::Listed => by_list.registration.lookup(log, entry.number),
+                    Listing::Listed => {
+                        by_list
+                            .registration
+                            .lookup(log, entry.number, entry.version_time)
+                    }
                     other => other,
                 }
             }
             _ => lookup_all(&publisher, entry, histories),
         },
+    };
+    // Its identifier holds a hash, so nobody could cite it before it existed.
+    let listing = match listing {
+        Listing::Listed if entry.number == 1 && publisher.version_id.is_none() => {
+            Listing::CannotTell(format!(
+                "the first entry of the history does not cite a version of {}, so nothing shows that the DID came first",
+                publisher.did
+            ))
+        }
+        other => other,
     };
     EntryLink {
         did: Some(publisher.did),
@@ -622,19 +810,16 @@ fn publisher(
         did_history_ends: history.last_time(),
         evidence: &input.evidence,
     };
-    if !matches!(history.document_approvers(), Ok(None)) {
-        warnings.push(Warning::new(
-            APPROVERS_NOT_CHECKED,
-            "The DID names approvers for its documents. This check does not look at approvals. Use the check at the publisher's address.",
-        ));
-    }
     if has_list {
         // The DID still comes first.
-        if let Listing::NotListed(why) = &links[0].listing {
-            return (
-                Finding::no(format!("the record names {did}, but {why}")),
-                None,
-            );
+        let refused = match &links[0].listing {
+            Listing::Listed => None,
+            Listing::NotListed(why) => Some((Answer::No, why)),
+            Listing::CannotTell(why) => Some((Answer::CantTell, why)),
+        };
+        if let Some((answer, why)) = refused {
+            let why = format!("the record names {did}, but {why}");
+            return (Finding::new(answer, why), None);
         }
         warnings.push(signing_time_warning());
         return (

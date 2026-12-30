@@ -166,7 +166,7 @@ impl Publisher {
         )
         .await;
         let id = did.id.clone();
-        let cites = format!("{id}?versionId={}", did.version_id());
+        let cites = did.cites(1);
         did.update("2025-06-01T09:00:00Z", &controller, &[&k[2]], None)
             .await;
         let second_version = did.version_id();

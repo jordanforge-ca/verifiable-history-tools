@@ -1,0 +1,27 @@
+{
+  "description": "With a list, only the list's own approver counts. The others are not used, and the reader is told.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A DID that names a list, and approvers for its documents too",
+  "warnings": [
+    "approvers-not-used"
+  ]
+}

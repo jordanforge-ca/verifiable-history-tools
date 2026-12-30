@@ -1,4 +1,5 @@
 //! Writes `test-cases/`, `address-cases/`, `list-cases/` and `did-vh-cases/`. Run with `cargo run -p vh-testgen`.
+//! With `--check` it writes nothing, and says which saved files differ.
 //!
 //! The expected answers are written by hand here. They say what the right
 //! answer is, which for an open case is not what the checker says today.
@@ -10,10 +11,12 @@ mod did_vh;
 mod list;
 #[cfg(test)]
 mod log_rules;
+mod saved;
 mod sign;
 
 use std::fs;
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 use serde_json::{Value, json};
 use sign::{Did, Key, Log, Style, Version, jsonl};
@@ -106,7 +109,7 @@ async fn story(setup: Setup) -> Story {
     let id = did.id.clone();
     let mut log = Log::start(
         "2025-01-10T09:00:00Z",
-        draft(&id),
+        draft(&did.cites(1)),
         &[&k[1]],
         json!({}),
         &k[0],
@@ -239,12 +242,16 @@ impl Case {
         if folder.exists() {
             fs::remove_dir_all(&folder)?;
         }
-        fs::create_dir_all(&folder)?;
-        for (name, contents) in &self.files {
+        for (name, contents) in self.contents() {
             let path = folder.join(name);
             fs::create_dir_all(path.parent().expect("a folder"))?;
             fs::write(path, contents)?;
         }
+        Ok(())
+    }
+
+    /// Every file of the case, and what it holds.
+    fn contents(&self) -> Vec<(&'static str, String)> {
         let mut case = json!({
             "title": self.title,
             "description": self.description,
@@ -258,12 +265,20 @@ impl Case {
             case["openQuestion"] = json!(question);
         }
         let pretty = serde_json::to_string_pretty(&case).expect("JSON");
-        fs::write(folder.join("expected.json"), format!("{pretty}\n"))
+        let mut files = self.files.clone();
+        files.push(("expected.json", format!("{pretty}\n")));
+        files
     }
 }
 
 #[tokio::main(flavor = "current_thread")]
-async fn main() -> std::io::Result<()> {
+async fn main() -> std::io::Result<ExitCode> {
+    let check = match std::env::args().nth(1).as_deref() {
+        None => false,
+        Some("--check") => true,
+        Some(other) => panic!("unknown argument {other}"),
+    };
+    let mut same = true;
     let root = |name| {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
@@ -279,18 +294,32 @@ async fn main() -> std::io::Result<()> {
     cases.extend(hostile_did_histories().await);
     cases.extend(first_key_rule().await);
     cases.extend(short_did_histories().await);
+    cases.extend(what_the_reader_brings().await);
     for (folder, cases) in [
         (root("test-cases"), cases),
         (root("address-cases"), address::cases().await),
         (root("list-cases"), list::cases().await),
         (root("did-vh-cases"), did_vh::cases().await),
     ] {
+        if check {
+            let differ = saved::differences(&folder, &cases)?;
+            for name in &differ {
+                println!("DIFFERS  {name}");
+            }
+            same &= differ.is_empty();
+            println!("Compared {} cases with {}", cases.len(), folder.display());
+            continue;
+        }
         for case in &cases {
             case.write(&folder)?;
         }
         println!("Wrote {} cases to {}", cases.len(), folder.display());
     }
-    Ok(())
+    Ok(if same {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 async fn main_story() -> Vec<Case> {
@@ -521,7 +550,7 @@ async fn other_parties() -> Vec<Case> {
     // Another DID makes a whole history of its own that names the real DID.
     let mut own = Log::start(
         "2025-01-10T09:00:00Z",
-        draft(&id),
+        draft(&s.did.cites(1)),
         &[&other_next],
         json!({}),
         &other_key,
@@ -539,7 +568,7 @@ async fn other_parties() -> Vec<Case> {
     // The publisher lets a second DID add a version.
     let mut shared = Log::start(
         "2025-01-10T09:00:00Z",
-        draft(&id),
+        draft(&s.did.cites(1)),
         &[&s.k[1]],
         json!({}),
         &s.k[0],
@@ -642,7 +671,14 @@ async fn did_rules() -> Vec<Case> {
     .await;
     let approvals = did.witness_file(&witness, 1).await;
     let id = did.id.clone();
-    let mut log = Log::start("2025-01-10T09:00:00Z", draft(&id), &[&k1], json!({}), &k0).await;
+    let mut log = Log::start(
+        "2025-01-10T09:00:00Z",
+        draft(&did.cites(1)),
+        &[&k1],
+        json!({}),
+        &k0,
+    )
+    .await;
     let v10 = text(&log.scid, "1.0", "Check the widget before use.");
     let v11 = text(
         &log.scid,
@@ -720,7 +756,7 @@ async fn did_rules() -> Vec<Case> {
     let late_id = late.id.clone();
     let mut early = Log::start(
         "2025-01-10T09:00:00Z",
-        draft(&late_id),
+        draft(&late.cites(1)),
         &[&k1],
         json!({}),
         &k0,
@@ -830,7 +866,7 @@ async fn did_rules() -> Vec<Case> {
     let id = plain.id.clone();
     let mut approved = Log::start(
         "2025-01-10T09:00:00Z",
-        draft(&id),
+        draft(&plain.cites(1)),
         &[&k1],
         json!({ "witness": { "threshold": 1, "witnesses": [{ "id": approver.hash() }] } }),
         &k0,
@@ -932,7 +968,14 @@ async fn algorithms() -> Vec<Case> {
     )
     .await;
     let id = did.id.clone();
-    let mut log = Log::start("2025-01-10T09:00:00Z", draft(&id), &[&back], json!({}), &k0).await;
+    let mut log = Log::start(
+        "2025-01-10T09:00:00Z",
+        draft(&did.cites(1)),
+        &[&back],
+        json!({}),
+        &k0,
+    )
+    .await;
     let v10 = text(&log.scid, "1.0", "Check the widget before use.");
     log.append(
         "2025-01-15T09:00:00Z",
@@ -979,7 +1022,14 @@ async fn algorithms() -> Vec<Case> {
         .append_by_hand("2025-01-07T09:00:00Z", &classical, &[&k0, &k1])
         .await;
     let id = dropped.id.clone();
-    let mut log = Log::start("2025-01-10T09:00:00Z", draft(&id), &[&k1], json!({}), &k0).await;
+    let mut log = Log::start(
+        "2025-01-10T09:00:00Z",
+        draft(&dropped.cites(1)),
+        &[&k1],
+        json!({}),
+        &k0,
+    )
+    .await;
     let v10 = text(&log.scid, "1.0", "Check the widget before use.");
     log.append(
         "2025-01-15T09:00:00Z",
@@ -1028,7 +1078,7 @@ async fn backdating() -> Vec<Case> {
     let attacker_next = Key::ml_dsa("attacker next key");
     let whole = Log::start(
         "2025-02-20T09:00:00Z",
-        record(&id, "1.0", "final", whole_text),
+        record(&s.did.cites(1), "1.0", "final", whole_text),
         &[&attacker_next],
         json!({}),
         stolen,
@@ -1142,7 +1192,7 @@ async fn hostile_did_histories() -> Vec<Case> {
         .await;
     let mut own = Log::start(
         "2025-01-10T09:00:00Z",
-        draft(&s.did.id),
+        draft(&s.did.cites(1)),
         &[&s.k[2]],
         json!({}),
         &other_key,
@@ -1170,7 +1220,7 @@ async fn hostile_did_histories() -> Vec<Case> {
     .await;
     let mut copied = Log::start(
         "2025-07-01T09:00:00Z",
-        record(&republisher.id, "1.0", "final", &s.v10),
+        record(&republisher.cites(1), "1.0", "final", &s.v10),
         &[&s.k[2]],
         json!({}),
         &other_key,
@@ -1304,7 +1354,14 @@ async fn first_key_rule() -> Vec<Case> {
             did.update(at, &controller, &[&k0, &k1], None).await;
         }
         let id = did.id.clone();
-        let mut log = Log::start("2025-01-10T09:00:00Z", draft(&id), &[&k1], json!({}), &k0).await;
+        let mut log = Log::start(
+            "2025-01-10T09:00:00Z",
+            draft(&did.cites(if added.is_some() { 2 } else { 1 })),
+            &[&k1],
+            json!({}),
+            &k0,
+        )
+        .await;
         let v10 = text(&log.scid, "1.0", "Check the widget before use.");
         log.append(
             "2025-01-15T09:00:00Z",
@@ -1358,7 +1415,7 @@ async fn first_key_rule() -> Vec<Case> {
     .await;
     let mut log = Log::start(
         "2025-01-10T09:00:00Z",
-        draft(&publisher.id),
+        draft(&publisher.cites(1)),
         &[&k1],
         json!({}),
         &k0,
@@ -1443,7 +1500,7 @@ async fn short_did_histories() -> Vec<Case> {
     .await;
     let mut log = Log::start(
         "2025-01-10T09:00:00Z",
-        draft(&did.id),
+        draft(&did.cites(2)),
         &[&s.k[1]],
         json!({}),
         &s.k[0],
@@ -1489,5 +1546,157 @@ async fn short_did_histories() -> Vec<Case> {
             "y????",
         )
         .warns(&WARNS),
+    ]
+}
+
+/// A DID the reader expects, a first entry that cites no DID version, and
+/// approvers the DID names.
+async fn what_the_reader_brings() -> Vec<Case> {
+    let s = story(Setup::default()).await;
+    let (h, d) = (s.log.jsonl(), s.did.jsonl());
+    let id = s.did.id.as_str();
+
+    // A file that is not text cannot name its history or its DID.
+    let picture = "<svg xmlns=\"http://www.w3.org/2000/svg\"><title>Widget label</title></svg>\n";
+    let mut state = record(&s.did.cites(1), "1.0", "final", picture);
+    state["files"][0]["mediaType"] = json!("image/svg+xml");
+    let label = Log::start(
+        "2025-01-10T09:00:00Z",
+        state,
+        &[&s.k[1]],
+        json!({}),
+        &s.k[0],
+    )
+    .await;
+
+    let mut plain = Log::start(
+        "2025-01-10T09:00:00Z",
+        draft(id),
+        &[&s.k[1]],
+        json!({}),
+        &s.k[0],
+    )
+    .await;
+    let v10 = text(&plain.scid, "1.0", "Check the widget before use.");
+    plain
+        .append(
+            "2025-01-15T09:00:00Z",
+            record(id, "1.0", "final", &v10),
+            json!({}),
+            &s.k[1],
+        )
+        .await;
+
+    let approver = Key::ml_dsa("approver A");
+    let did = Did::create_with(
+        "2025-01-05T09:00:00Z",
+        Version::V1_1,
+        PUBLISHER,
+        &Key::ml_dsa("DID update key"),
+        &[&s.k[0], &s.k[1]],
+        Style::Reference,
+        None,
+        vec![json!({
+            "id": "#document-approvers",
+            "type": "DocumentApprovers",
+            "serviceEndpoint": "https://publisher.example/",
+            "witness": { "threshold": 1, "witnesses": [{ "id": approver.hash() }] },
+        })],
+    )
+    .await;
+    let mut log = Log::start(
+        "2025-01-10T09:00:00Z",
+        draft(&did.cites(1)),
+        &[&s.k[1]],
+        json!({}),
+        &s.k[0],
+    )
+    .await;
+    let approved = text(&log.scid, "1.0", "Check the widget before use.");
+    log.append(
+        "2025-01-15T09:00:00Z",
+        record(&did.id, "1.0", "final", &approved),
+        json!({}),
+        &s.k[1],
+    )
+    .await;
+    let approvals = log.witness_file(&approver, 2).await;
+    let needs_approval = |name, title, description, five| {
+        Case::new(
+            name,
+            title,
+            description,
+            &approved,
+            log.jsonl(),
+            did.jsonl(),
+            five,
+        )
+    };
+
+    vec![
+        Case::new(
+            "51-expected-did-matches",
+            "The reader says which DID they expect, and it is the publisher",
+            "Useful when the DID came from somewhere the reader already trusts.",
+            &s.v20,
+            h.clone(),
+            d.clone(),
+            "y?yyy",
+        )
+        .input("did", id),
+        Case::new(
+            "52-expected-did-differs",
+            "The reader expects another DID",
+            "The history is sound, but someone else published it.",
+            &s.v20,
+            h,
+            d.clone(),
+            "y?nyy",
+        )
+        .input("did", "did:web:other.example"),
+        Case {
+            files: vec![
+                ("label.svg", picture.to_string()),
+                ("doc.jsonl", label.jsonl()),
+                ("did.jsonl", d.clone()),
+            ],
+            ..Case::new(
+                "53-picture-with-expected-did",
+                "A picture, whose text cannot be relied on to name its history",
+                "The reader gives the DID instead.",
+                picture,
+                String::new(),
+                String::new(),
+                "y?yyy",
+            )
+            .input("document", "label.svg")
+            .input("did", id)
+        },
+        Case::new(
+            "54-first-entry-cites-no-did-version",
+            "The first entry names the DID, but no version of it",
+            "The version is what shows that the DID already listed the key. Without it, only a claimed date does.",
+            &v10,
+            plain.jsonl(),
+            d,
+            "y???y",
+        ),
+        needs_approval(
+            "55-approval-missing",
+            "The DID names an approver for its documents, and no approval was given",
+            "The checker never skips a rule that the DID states.",
+            "y??yy",
+        )
+        .expect("approvals", 0),
+        needs_approval(
+            "56-approval-given",
+            "The same, with the approver's signature",
+            "An approval of the newest entry covers those before it.",
+            "y?yyy",
+        )
+        .file("doc-witness.json", approvals)
+        .input("historyWitness", "doc-witness.json")
+        .expect("approvals", 1)
+        .expect("confirmedBy", "approvers"),
     ]
 }

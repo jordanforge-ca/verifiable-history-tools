@@ -13,8 +13,8 @@ use didwebvh_rs::{
 use serde_json::{Value, json};
 
 use crate::didvh::{self, DidVh};
-use crate::docvh::PREFIX;
 use crate::keys::{self, PublicKey};
+use crate::list;
 use crate::time::{self, Time};
 use crate::vhlog::{self, WitnessRule, parse_witness};
 
@@ -288,15 +288,15 @@ impl DidHistory {
         }
     }
 
-    /// The `doc-vh:` name of the list of documents this DID names, if any. The
+    /// The `list-vh:` name of the list of documents this DID names, if any. The
     /// newest DID document counts. Provisional: see "A signed list of
     /// documents" in `OPEN-QUESTIONS.md`.
     pub fn document_list(&self) -> Result<Option<&str>, String> {
         match self.only_service(DOCUMENT_LIST) {
             Err(()) => Err("the DID names more than one list of its documents".into()),
             Ok(None) => Ok(None),
-            Ok(Some(service)) => match service["list"].as_str() {
-                Some(name) if name.starts_with(PREFIX) => Ok(Some(name)),
+            Ok(Some(service)) => match service["serviceEndpoint"]["log"].as_str() {
+                Some(name) if name.starts_with(list::PREFIX) => Ok(Some(name)),
                 _ => Err("the DID names a list in a way that cannot be read".into()),
             },
         }
@@ -327,11 +327,12 @@ impl DidHistory {
             ));
         }
         match self.versions.iter().rev().find(|v| v.time <= at) {
-            None => return Listing::NotListed(format!("{did} did not exist yet on {when}")),
             Some(v) if v.deactivated => {
                 return Listing::NotListed(format!("{did} was deactivated before {when}"));
             }
-            Some(_) => {}
+            // The first entry must cite a DID version, which shows the order
+            // without relying on a date.
+            _ => {}
         }
         if let Some(why) = self.silent_at(at) {
             return Listing::CannotTell(why);
@@ -340,6 +341,26 @@ impl DidHistory {
             Some(id) if !self.versions.iter().any(|v| v.id == id) => self.missing_version(id),
             _ => Listing::Listed,
         }
+    }
+
+    /// The time of the DID version with this identifier.
+    pub fn time_of(&self, version_id: &str) -> Option<Time> {
+        let version = self.versions.iter().find(|v| v.id == version_id)?;
+        Some(version.time)
+    }
+
+    /// The `versionId` of the newest entry this copy has.
+    pub fn last_id(&self) -> &str {
+        self.versions.last().map_or("", |v| &v.id)
+    }
+
+    /// Whether the DID listed a key under `assertionMethod` before it named its
+    /// list. A copy from before then hides the list.
+    pub fn listed_keys_before_list(&self) -> bool {
+        self.versions
+            .iter()
+            .take_while(|v| !names_a(&v.document, DOCUMENT_LIST))
+            .any(|v| !assertion_keys(&v.document).is_empty())
     }
 
     /// The answer for a cited DID version that this copy does not have.
@@ -429,6 +450,11 @@ fn merge_witness_files(files: &[&[u8]]) -> Result<Vec<Value>, String> {
         }
     }
     Ok(merged)
+}
+
+fn names_a(document: &Value, kind: &str) -> bool {
+    let services = document["service"].as_array();
+    services.is_some_and(|all| all.iter().any(|s| s["type"] == kind))
 }
 
 /// Keys under `assertionMethod`, given as references or embedded objects.

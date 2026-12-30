@@ -77,11 +77,25 @@ DESCRIBED_LIST = {
     "17": "no",
     "18": "yes",
     "19": "yes",
+    "27": "yes",
+    "30": "yes",
+    "31": "cant_tell",
+    "34": "cant_tell",
+    "35": "cant_tell",
 }
 
 
 def folder(number, cases=CASES):
     return next(cases.glob(f"{number}-*"))
+
+
+def run_check(document, now, *options):
+    """The checker's answers. Its exit status is 2 only if it could not run."""
+    command = [VH, "check", document, "--json", "--now", now, *options]
+    run = subprocess.run(command, capture_output=True, text=True)
+    if run.returncode not in (0, 1, 3):
+        sys.exit(f"{document}: {run.stderr}")
+    return json.loads(run.stdout)["questions"]
 
 
 def check(number):
@@ -91,14 +105,12 @@ def check(number):
     known = {"document", "history", "didHistories", "now", "want"}
     if set(inputs) - known:
         sys.exit(f"case {number}: build.py does not know {set(inputs) - known}")
-    command = [VH, "check", case / inputs["document"], "--json"]
-    command += ["--history", case / inputs["history"], "--now", inputs["now"]]
+    options = ["--history", case / inputs["history"]]
     if "want" in inputs:
-        command += ["--want", inputs["want"]]
+        options += ["--want", inputs["want"]]
     for name in inputs["didHistories"]:
-        command += ["--did-history", case / name]
-    run = subprocess.run(command, capture_output=True, text=True, check=True)
-    questions = json.loads(run.stdout)["questions"]
+        options += ["--did-history", case / name]
+    questions = run_check(case / inputs["document"], inputs["now"], *options)
     answers = {key: questions[key]["answer"] for key, _ in QUESTIONS}
     if list(answers.values()) != DESCRIBED[number].split():
         sys.exit(f"case {number}: the page describes other answers than {answers}")
@@ -112,13 +124,13 @@ def check_address(number):
     known = {"document", "atAddress", "held", "now"}
     if set(inputs) - known:
         sys.exit(f"address case {number}: build.py does not know {set(inputs) - known}")
-    command = [VH, "address", case / inputs["document"], "--json", "--now", inputs["now"]]
+    options = ["--confirm"]
     if "atAddress" in inputs:
-        command += ["--at-address", case / inputs["atAddress"]]
+        options += ["--at-address", case / inputs["atAddress"]]
     if "held" in inputs:
-        command += ["--held", case / inputs["held"]]
-    run = subprocess.run(command, capture_output=True, text=True, check=True)
-    answer = json.loads(run.stdout)["publisher"]["answer"]
+        options += ["--saved", case / inputs["held"]]
+    questions = run_check(case / inputs["document"], inputs["now"], *options)
+    answer = questions["publisher"]["answer"]
     if answer != DESCRIBED_ADDRESS[number]:
         sys.exit(f"address case {number}: the page describes another answer than {answer}")
 
@@ -130,11 +142,9 @@ def check_list(number):
     names = {"didHistories": ["did.jsonl"], "history": "doc.jsonl", "lists": ["list.jsonl"]}
     if {k: v for k, v in inputs.items() if k not in ("document", "now", "want")} != names:
         sys.exit(f"list case {number}: build.py does not know these inputs: {inputs}")
-    command = [VH, "check", case / inputs["document"], "--json", "--now", inputs["now"]]
-    if "want" in inputs:
-        command += ["--want", inputs["want"]]
-    run = subprocess.run(command, capture_output=True, text=True, check=True)
-    answer = json.loads(run.stdout)["questions"]["publisher"]["answer"]
+    options = ["--want", inputs["want"]] if "want" in inputs else []
+    questions = run_check(case / inputs["document"], inputs["now"], *options)
+    answer = questions["publisher"]["answer"]
     if answer != DESCRIBED_LIST[number]:
         sys.exit(f"list case {number}: the page describes another answer than {answer}")
     return answer

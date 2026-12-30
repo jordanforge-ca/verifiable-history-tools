@@ -12,7 +12,15 @@ Terms from VH Log [[spec:vhlog]] and doc-vh [[spec:doc-vh]], such as *entry*, *v
 
 [[def: list]]
 
-~ A doc-vh log that names a DID's documents, `list.jsonl`. The document rules in P3 do not apply to it.
+~ A VH Log of its own kind, `list-vh`, that names a DID's documents, `list.jsonl`. It is not a doc-vh log.
+
+[[def: approver]]
+
+~ A VH Log witness whose signature shows consent. For a list, every entry needs one. In the base, a DID can name approvers for its documents.
+
+[[def: checkpoint]]
+
+~ A record in the list, `includes`, that names a known good entry of a document's history.
 
 [[def: verifier]]
 

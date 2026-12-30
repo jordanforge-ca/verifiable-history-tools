@@ -3,7 +3,7 @@
   "expected": {
     "changes": "yes",
     "publisher": "yes",
-    "publisherDid": "did:webvh:QmSG2v8LWo12r7LCeXBtMM2WCkBx27MLVLXgnbGfjtJjDX:publisher.example",
+    "publisherDid": "did:webvh:QmVLMYnDp6VP94cyqWSJZMZuWXK7wYdjubALckzYa6HJbP:publisher.example",
     "recordedByList": false,
     "savedFiles": "yes",
     "version": "cant_tell",

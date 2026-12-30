@@ -1,0 +1,27 @@
+{
+  "description": "It works, and the checker says what an old DID history could hide (case 19).",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A publisher that started without a list and added one later",
+  "warnings": [
+    "keys-listed-before-list"
+  ]
+}
