@@ -12,17 +12,16 @@ The security and privacy considerations of VH Log [[spec:vhlog]] and doc-vh [[sp
 
 **Separate people.** A verifier sees only that an [[ref: endorser]] uses a separate key. Keeping that key with a different person is the organization's policy. The endorser can be inside the organization, such as records management or information security, or outside it, such as an auditor. It should not be the group that asks to publish, or the team that holds the signing keys. One group could be both [[ref: DID approver]] and endorser, but separate groups are safer.
 
-**Choosing a DID method.** With did:webvh, readers can check at the DID's web address. To pass that check, a thief with a stolen key must break into the website too. A did:vh DID holds no domain name, so it stays the same when a publisher moves to another website. A stolen document key is then enough to make a false version, unless the DID names document approvers or a list has a checkpoint. A did:vh `heartbeat` limits how long an old copy of the DID Log can hide a removed key.
+**Choosing a DID method.** With did:webvh, readers can check at the DID's web address. To pass that check, a thief with a stolen key must break into the website too. A did:vh DID holds no domain name, so it stays the same when a publisher moves to another website. A stolen document key is then enough to make a false version, unless a list has a checkpoint. A did:vh `heartbeat` limits how long an old copy of the DID Log can hide a removed key.
 
-**Known limits.** In thirteen test cases the checker's answer is wrong. They are marked open there:
+**Known limits.** In ten test cases the checker's answer is wrong. They are marked open there:
 
 | Situation | Cases |
 |---|---|
 | Saved files only: a stolen key signs a false version or document | T31, T33, L16 |
-| An old copy of the DID Log or the list hides a later change | T34, A27, A31, L18, L19, V06 |
+| An old copy of the DID Log or the list hides a later change | T34, L18, L19, V06 |
 | A website that is broken into serves old files as the newest | A18 |
 | The website and a document signing key are both stolen | A17, L25 |
-| The website, a signing key and enough document approvers' keys are all stolen | A25 |
 
 A used list key that is stolen cannot add a document without the endorser *(L34)*. Theft of the list's unused next key together with the endorser's key, and replacing a list, are untested.
 

@@ -58,12 +58,6 @@ DESCRIBED_ADDRESS = {
     "09": "cant_tell",
     "17": "yes",
     "18": "yes",
-    "20": "yes",
-    "21": "cant_tell",
-    "22": "cant_tell",
-    "25": "yes",
-    "27": "yes",
-    "31": "yes",
 }
 
 # The same for the signed list: is it shown that the DID published it? The open
@@ -196,7 +190,7 @@ def as_code(value):
 def list_service(number):
     """The service in the DID document that names the list."""
     services = last_state(number, "did.jsonl")["service"]
-    return as_code(next(x for x in services if x["type"] == "DocumentList"))
+    return as_code(next(x for x in services if x["type"] == "ListVH"))
 
 
 def list_entry(number):

@@ -21,4 +21,4 @@ pub mod vhlog;
 pub use address::{AddressInput, AddressReport, HistoryFiles, check_and_confirm, check_at_address};
 pub use check::{CheckInput, Evidence, Want, check};
 pub use policy::Policies;
-pub use report::{Answer, ApprovalCount, ConfirmedBy, Report};
+pub use report::{Answer, ConfirmedBy, Report};

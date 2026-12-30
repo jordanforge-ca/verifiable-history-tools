@@ -23,6 +23,6 @@
   "status": "must-pass",
   "title": "The same, but the list had recorded this version first",
   "warnings": [
-    "document-withdrawn"
+    "document-removed"
   ]
 }

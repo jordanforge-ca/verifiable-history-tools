@@ -69,7 +69,7 @@
   <div class="parts">
     <div>
       <h3 class="heading-3">The base: one document</h3>
-      <p>The DID lists the key that signs the document. The document's history names the DID. Software can also check that the publisher's own address holds the file, and the DID can name document approvers if the publisher wants them.</p>
+      <p>The DID lists the key that signs the document. The document's history names the DID. Software can also check that the publisher's own address holds the file.</p>
       <p><b>The first time,</b> publishing is one event. The key is made, it signs the document, and the DID update and the document go public together.</p>
       <p><b>Suits</b> a publisher with one or a few documents.</p>
     </div>
@@ -171,15 +171,14 @@
     <div id="limits">
       <h3 class="heading-3">Known limits</h3>
       <ul>
-        <li>In saved files alone, a false version signed with a stolen key can look genuine. Checking the publisher's address stops that, unless the website is broken into too. Document approvers, or a list that records the last good entry, protect further.</li>
+        <li>In saved files alone, a false version signed with a stolen key can look genuine. Checking the publisher's address stops that, unless the website is broken into too. A list that records the last good entry protects further.</li>
         <li>An old copy of the DID's history or the list can hide a later change.</li>
         <li>The checker sees that an endorser's key is a separate one. It can't see who holds it.</li>
         <li>A website that is broken into can show an old version as the newest.</li>
-        <li>A did:vh DID gives no web address to check. Only document approvers or a list can then confirm a document.</li>
+        <li>A did:vh DID gives no web address to check. Only a list can then confirm a document.</li>
         <li>The websites in our tests were simulated with folders of files.</li>
       </ul>
       <p><a href="https://github.com/jordanforge-ca/verifiable-history-tools/blob/main/OPEN-QUESTIONS.md#checking-at-the-publishers-address">Results for the address check</a></p>
-      <p><a href="https://github.com/jordanforge-ca/verifiable-history-tools/blob/main/OPEN-QUESTIONS.md#approvers-named-in-the-did">Results for document approvers</a></p>
       <p><a href="https://github.com/jordanforge-ca/verifiable-history-tools/blob/main/OPEN-QUESTIONS.md#a-signed-list-of-documents">Results for the list</a></p>
     </div>
   </div>

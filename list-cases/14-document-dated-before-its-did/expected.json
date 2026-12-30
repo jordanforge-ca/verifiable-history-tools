@@ -1,8 +1,8 @@
 {
-  "description": "Nobody could have cited that version so early, so the date is wrong. The list still vouches for the document.",
+  "description": "Nobody could have cited that version so early, so the date is wrong. The answer is the same without a list (address case 21).",
   "expected": {
-    "changes": "yes",
-    "publisher": "yes",
+    "changes": "no",
+    "publisher": "no",
     "savedFiles": "yes",
     "version": "cant_tell",
     "what": "yes"
@@ -21,7 +21,5 @@
   "kind": "check",
   "status": "must-pass",
   "title": "The list names a document that is dated before the DID version it cites",
-  "warnings": [
-    "dated-before-cited-did-version"
-  ]
+  "warnings": []
 }

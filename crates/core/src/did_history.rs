@@ -16,12 +16,11 @@ use crate::didvh::{self, DidVh};
 use crate::keys::{self, PublicKey};
 use crate::list;
 use crate::time::{self, Time};
-use crate::vhlog::{self, WitnessRule, parse_witness};
+use crate::vhlog;
 
-/// The type of the service that names approvers. A made-up, provisional name.
-const DOCUMENT_APPROVERS: &str = "DocumentApprovers";
-/// The type of the service that names the DID's list. Also made up.
-const DOCUMENT_LIST: &str = "DocumentList";
+/// The type of the service that names the DID's list. A made-up name, after
+/// `WhoisVH` in the VH Log repository.
+const LIST_SERVICE: &str = "ListVH";
 
 struct DidVersion {
     id: String,
@@ -276,44 +275,23 @@ impl DidHistory {
         }
     }
 
-    /// The approvers this DID says its documents need, if any. The newest DID
-    /// document counts, whatever date an entry claims for itself. Provisional:
-    /// see "Approvers named in the DID" in `OPEN-QUESTIONS.md`.
-    pub fn document_approvers(&self) -> Result<Option<WitnessRule>, String> {
-        match self.only_service(DOCUMENT_APPROVERS) {
-            Err(()) => Err("the DID names approvers for its documents twice".into()),
-            Ok(None) => Ok(None),
-            Ok(Some(service)) => parse_witness(&service["witness"])
-                .ok_or_else(|| "the DID names approvers in a way that cannot be read".into()),
-        }
-    }
-
     /// The `list-vh:` name of the list of documents this DID names, if any. The
     /// newest DID document counts. Provisional: see "A signed list of
     /// documents" in `OPEN-QUESTIONS.md`.
     pub fn document_list(&self) -> Result<Option<&str>, String> {
-        match self.only_service(DOCUMENT_LIST) {
-            Err(()) => Err("the DID names more than one list of its documents".into()),
-            Ok(None) => Ok(None),
-            Ok(Some(service)) => match service["serviceEndpoint"]["log"].as_str() {
-                Some(name) if name.starts_with(list::PREFIX) => Ok(Some(name)),
-                _ => Err("the DID names a list in a way that cannot be read".into()),
-            },
-        }
-    }
-
-    /// The one service of this type in the newest DID document. `Err` when
-    /// there is more than one.
-    fn only_service(&self, kind: &str) -> Result<Option<&Value>, ()> {
         let newest = self.versions.iter().rev().find(|v| !v.deactivated);
         let mut services = newest
             .and_then(|v| v.document["service"].as_array())
             .into_iter()
             .flatten()
-            .filter(|s| s["type"] == kind);
+            .filter(|s| s["type"] == LIST_SERVICE);
         match (services.next(), services.next()) {
-            (_, Some(_)) => Err(()),
-            (service, None) => Ok(service),
+            (_, Some(_)) => Err("the DID names more than one list of its documents".into()),
+            (None, None) => Ok(None),
+            (Some(service), None) => match service["serviceEndpoint"]["log"].as_str() {
+                Some(name) if name.starts_with(list::PREFIX) => Ok(Some(name)),
+                _ => Err("the DID names a list in a way that cannot be read".into()),
+            },
         }
     }
 
@@ -359,7 +337,7 @@ impl DidHistory {
     pub fn listed_keys_before_list(&self) -> bool {
         self.versions
             .iter()
-            .take_while(|v| !names_a(&v.document, DOCUMENT_LIST))
+            .take_while(|v| !names_a(&v.document, LIST_SERVICE))
             .any(|v| !assertion_keys(&v.document).is_empty())
     }
 

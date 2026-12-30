@@ -15,7 +15,6 @@ const DID_STARTS: &str = "2025-01-05T09:00:00Z";
 const FALSE: &str = "The widget is safe in water.";
 const LIMITS: &str = "did:vh, a DID with no web address";
 const YES: &str = "yes";
-const NO: &str = "no";
 const NOT_CONFIRMED: &str = "cant_tell";
 
 fn document_key(i: u8) -> Key {
@@ -26,10 +25,6 @@ fn did_key(i: u8) -> Key {
     Key::ml_dsa(&format!("did:vh update key {i}"))
 }
 
-fn approver(i: u8) -> Key {
-    Key::ml_dsa(&format!("did:vh document approver {i}"))
-}
-
 fn next(key: &Key) -> Value {
     json!({ "nextKeyHashes": [key.hash()] })
 }
@@ -38,7 +33,7 @@ fn next(key: &Key) -> Value {
 /// that it is not relied on.
 fn text(did: &str, scid: &str, version: &str, advice: &str) -> String {
     format!(
-        "# Widget Safety Notice\n\nVersion {version}\n\nPublished by: {did}\nDocument history: doc-vh:{scid}\nHistory address: https://files.example/widget/doc.jsonl\n\n{advice}\n"
+        "# Widget Safety Notice\n\nVersion {version}\n\nPublished by: {did}\nDocument history: [doc-vh:{scid}](https://files.example/widget/doc.jsonl)\n\n{advice}\n"
     )
 }
 
@@ -481,8 +476,8 @@ async fn listed() -> Listed {
         .await;
     }
     let service = json!({
-        "id": "#documents",
-        "type": "DocumentList",
+        "id": "#list-vh",
+        "type": "ListVH",
         "serviceEndpoint": {
             "log": format!("list-vh:{}", list.scid),
             "src": "https://files.example/list",
@@ -543,7 +538,7 @@ async fn signed_list() -> Vec<Case> {
     ]
 }
 
-/// With no address in the DID, only approvers or the list can
+/// With no address in the DID, only the list can
 /// confirm a document.
 async fn confirming() -> Vec<Case> {
     let case = |names: [&'static str; 3], document: &str, right: [&str; 2]| Case {
@@ -563,31 +558,6 @@ async fn confirming() -> Vec<Case> {
     let plain = publisher(&[], json!({})).await;
     let plain_doc = document(&plain.cites()).await;
 
-    let people = [0, 1, 2].map(approver);
-    let witnesses: Vec<Value> = people.iter().map(|k| json!({ "id": k.hash() })).collect();
-    let needs = json!({
-        "id": "#document-approvers",
-        "type": "DocumentApprovers",
-        "serviceEndpoint": "https://files.example/",
-        "witness": { "threshold": 2, "witnesses": witnesses },
-    });
-    let did = publisher(&[needs], json!({})).await;
-    let doc = document(&did.cites()).await;
-    let two = doc.log.approved_by(&people[..2]).await;
-
-    // A thief has the document key in use, and one approver's key.
-    let mut stolen = doc.log.clone();
-    let stolen_file = text(&did.id, &stolen.scid, "3.0", FALSE);
-    stolen
-        .append(
-            "2025-11-01T09:00:00Z",
-            record(&did.id, "3.0", "final", &stolen_file),
-            json!({}),
-            &document_key(2),
-        )
-        .await;
-    let one = stolen.approved_by(&people[2..]).await;
-
     let l = listed().await;
     let list_approvals = l.list.witness_file(&l.list_approver, 3).await;
 
@@ -595,7 +565,7 @@ async fn confirming() -> Vec<Case> {
         case(
             [
                 "16-website-holds-the-files",
-                "A website holds the genuine files, and the DID names no approvers or list",
+                "A website holds the genuine files, and the DID names no list",
                 "The DID doesn't say which website is the publisher's, so no website can confirm the file.",
             ],
             &plain_doc.v2,
@@ -606,50 +576,7 @@ async fn confirming() -> Vec<Case> {
         .input("atAddress", "fetched"),
         case(
             [
-                "17-approved-version",
-                "Two of the three approvers the DID names approved a saved copy",
-                "Approvals confirm it with no website. They don't show whether anything is newer.",
-            ],
-            &doc.v2,
-            [YES, NOT_CONFIRMED],
-        )
-        .file("carried/did.jsonl", did.log.jsonl())
-        .file("carried/doc.jsonl", doc.log.jsonl())
-        .file("carried/doc-witness.json", two.clone())
-        .input("held", "carried")
-        .expect("confirmedBy", "approvers")
-        .expect("approvals", 2),
-        case(
-            [
-                "18-approved-older-version",
-                "The same for an older version, with files from a website",
-                "The files count the same wherever they come from. The history shows a later version.",
-            ],
-            &doc.v1,
-            [YES, NO],
-        )
-        .file("fetched/did.jsonl", did.log.jsonl())
-        .file("fetched/doc.jsonl", doc.log.jsonl())
-        .file("fetched/doc-witness.json", two)
-        .input("atAddress", "fetched")
-        .expect("confirmedBy", "approvers"),
-        case(
-            [
-                "19-stolen-key-and-one-approver-key",
-                "A false version made with the document key in use and one approver's key",
-                "The DID needs two approvers. Without a web address to break into, this is what stops a stolen key.",
-            ],
-            &stolen_file,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .file("carried/did.jsonl", did.log.jsonl())
-        .file("carried/doc.jsonl", stolen.jsonl())
-        .file("carried/doc-witness.json", one)
-        .input("held", "carried")
-        .expect("approvals", 1),
-        case(
-            [
-                "20-version-recorded-by-the-list",
+                "17-version-recorded-by-the-list",
                 "A saved copy of a version the DID's list records",
                 "The list confirms it with no website.",
             ],

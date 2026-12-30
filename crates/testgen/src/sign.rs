@@ -160,18 +160,6 @@ impl Log {
     pub async fn witness_file(&self, witness: &Key, count: usize) -> String {
         witness_file(&self.ids[..count], witness).await
     }
-
-    /// A witness proof file in which each of these keys approves the newest
-    /// entry, and with it every entry before.
-    pub async fn approved_by(&self, keys: &[Key]) -> String {
-        let id = self.ids.last().expect("has a first entry");
-        let mut proofs = Vec::new();
-        for key in keys {
-            let data = json!({ "versionId": id });
-            proofs.push(key.sign(&data, "2025-01-01T00:00:00Z").await);
-        }
-        format!("{}\n", json!([{ "versionId": id, "proof": proofs }]))
-    }
 }
 
 async fn witness_file(ids: &[String], witness: &Key) -> String {
@@ -258,31 +246,6 @@ impl Did {
         style: Style,
         witness: Option<&Key>,
     ) -> Did {
-        Self::create_with(
-            at,
-            version,
-            domain,
-            controller,
-            keys,
-            style,
-            witness,
-            vec![],
-        )
-        .await
-    }
-
-    /// The same, with services in the first DID document.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn create_with(
-        at: &str,
-        version: Version,
-        domain: &str,
-        controller: &Key,
-        keys: &[&Key],
-        style: Style,
-        witness: Option<&Key>,
-        services: Vec<Value>,
-    ) -> Did {
         let template = format!("did:webvh:{{SCID}}:{domain}");
         let parameters = Parameters {
             method: Some(version),
@@ -302,7 +265,7 @@ impl Did {
         let entry = state
             .create_log_entry(
                 Some(system_time(at)),
-                &with_services(document(&template, keys, style), &services),
+                &document(&template, keys, style),
                 &parameters,
                 &controller.secret,
             )
@@ -311,7 +274,7 @@ impl Did {
         let id = entry.get_state()["id"].as_str().expect("an id").to_string();
         Did {
             state,
-            services,
+            services: Vec::new(),
             id,
         }
     }
@@ -372,12 +335,6 @@ impl Did {
     pub fn cites(&self, number: usize) -> String {
         let entry = &self.state.log_entries()[number - 1].log_entry;
         format!("{}?versionId={}", self.id, entry.get_version_id())
-    }
-
-    /// The `versionId` of the newest entry.
-    pub fn version_id(&self) -> String {
-        let last = self.state.log_entries().last().expect("has a first entry");
-        last.log_entry.get_version_id().to_string()
     }
 
     pub fn jsonl(&self) -> String {

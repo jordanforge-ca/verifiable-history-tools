@@ -184,7 +184,6 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         actual.insert("newest".into(), json["newest"]["answer"].clone());
         actual.insert("copyVersion".into(), json["copyVersion"].clone());
         actual.insert("confirmedBy".into(), confirmed_by(&json)?.into());
-        actual.insert("approvals".into(), json["approvals"]["given"].clone());
         let warnings = report.warnings.iter().map(|w| w.code.to_string()).collect();
         (actual, warnings)
     } else if case.kind == Kind::Vhlog {
@@ -222,7 +221,6 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
                 .iter()
                 .map(|name| read_list(&folder.join(name)))
                 .collect::<Result<_, _>>()?,
-            approvals: Vec::new(),
         };
         let want = want_from(inputs.want.as_deref(), inputs.date.as_deref())?;
         let ask = Ask {
@@ -242,7 +240,6 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         actual.insert("publisherDid".into(), json["publisherDid"].clone());
         actual.insert("recordedByList".into(), json["recordedByList"].clone());
         actual.insert("confirmedBy".into(), confirmed_by(&json)?.into());
-        actual.insert("approvals".into(), json["approvals"]["given"].clone());
         let warnings = report.warnings.iter().map(|w| w.code.to_string()).collect();
         (actual, warnings)
     };
@@ -255,7 +252,6 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         "savedFiles",
         "newest",
         "confirmedBy",
-        "approvals",
         "copyVersion",
         "publisherDid",
         "recordedByList",

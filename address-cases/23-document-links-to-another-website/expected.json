@@ -1,0 +1,16 @@
+{
+  "description": "The link is only a hint. The DID's own address decides, and it holds this file.",
+  "expected": {
+    "newest": "yes",
+    "publisher": "yes"
+  },
+  "inputs": {
+    "atAddress": "address",
+    "document": "document.md",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "address",
+  "status": "must-pass",
+  "title": "The document links to its history on another website",
+  "warnings": []
+}

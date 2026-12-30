@@ -18,10 +18,6 @@ Terms defined in VH Log [[spec:vhlog]] and doc-vh [[spec:doc-vh]] that are not l
 
 ~ The did:webvh or did:vh log of the [[ref: publisher DID]], `did.jsonl`. It holds every version of the DID document.
 
-[[def: document approvers]]
-
-~ In the base, parties that a DID names to agree to each version of its documents. They are not approvers of a log.
-
 [[def: document log, document logs]]
 
 ~ The doc-vh log of one document, `doc.jsonl`.

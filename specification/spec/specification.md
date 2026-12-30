@@ -6,7 +6,7 @@ As well as sections marked as non-normative, all examples and notes in this spec
 
 The key words **MAY**, **MUST**, **MUST NOT**, **OPTIONAL**, **REQUIRED** and **SHOULD** are to be interpreted as described in BCP 14 [[spec:RFC2119]] [[spec:RFC8174]] when, and only when, they appear in all capitals, as shown here.
 
-The names `publisherDid`, `list-vh`, `DocumentList`, `records`, `includes`, `withdrawn` and `DocumentApprovers` are provisional.
+The names `publisherDid`, `list-vh`, `ListVH`, `records`, `includes` and `removed` are provisional.
 
 ### Overview
 
@@ -69,11 +69,11 @@ A `versionId` contains a hash, so nobody can cite it before that DID version exi
 2. Its DID Log **MUST** verify as its DID method defines, including any proofs from [[ref: DID approvers]]. If an entry fails verification, what the DID says from then on is unknown, and the publisher is "can't tell" for anything that depends on it.
 3. The cited version **MUST** be in the DID Log.
 4. An entry of the document log dated after the DID was deactivated is not from the publisher.
-5. If a first entry is dated before the DID version it cites, its date is wrong, and the verifier **MUST** warn.
+5. An entry dated before the DID version it cites is not from the publisher, because nobody can cite a version before it exists. If it is the first entry, no entry of the document log is from the publisher.
 
 ### Base: Keys in the DID
 
-This section applies when the newest DID document the verifier holds has no `DocumentList` service.
+This section applies when the newest DID document the verifier holds has no `ListVH` service.
 
 1. Each key that signs an entry of the document log **MUST** be listed under `assertionMethod` in the DID document in effect at that entry's `versionTime`. A DID version with the same `versionTime` is in effect.
 2. The DID version that the first entry cites **MUST** also list the keys that sign that entry.
@@ -81,17 +81,9 @@ This section applies when the newest DID document the verifier holds has no `Doc
 
 Removing a key from the DID does not affect entries dated while it was listed.
 
-#### Document Approvers
-
-A DID in the base **MAY** name [[ref: document approvers]], in one service of type `DocumentApprovers`. Its `witness` property has the form of the VH Log [`witness` parameter](https://identity.foundation/vhlog/next/#the-witness-parameter).
-
-The publisher is then "yes" only if the threshold of the document approvers in the newest DID document have approved the file's entry or a later one. Their proofs are in `doc-witness.json`, in the form of a [witness proofs file](https://identity.foundation/vhlog/next/#the-witness-proofs-file).
-
-If the DID also names a list, document approvers are not used, and the verifier **MUST** warn.
-
 ### Signed List
 
-This section replaces [Base: Keys in the DID](#base-keys-in-the-did) when the newest DID document the verifier holds has a `DocumentList` service.
+This section replaces [Base: Keys in the DID](#base-keys-in-the-did) when the newest DID document the verifier holds has a `ListVH` service.
 
 #### The List
 
@@ -121,7 +113,7 @@ The `state` of each entry that has one **MUST** be a *list record*, a JSON objec
 - `records` is **REQUIRED**. An array, which **MAY** be empty, of JSON objects with:
   - `log` is **REQUIRED**. The log identifier of a document.
   - `includes` is **OPTIONAL**. A [[ref: checkpoint]]: the `versionId` of a good entry of that document's log.
-  - `withdrawn` is **OPTIONAL**. If `true`, the document is taken off the list for good.
+  - `removed` is **OPTIONAL**. If `true`, the document is taken off the list for good.
 
 Records add up from entry to entry, as a VH Log [combined result](https://identity.foundation/vhlog/next/#combined-results). A later entry adds to them and removes nothing.
 
@@ -142,22 +134,22 @@ The `state` of the list entry that names the document above:
 
 #### The List Service
 
-The DID document **MUST NOT** have more than one service of type `DocumentList`. Its `serviceEndpoint` **MUST** be a map with:
+The DID document **MUST NOT** have more than one service of type `ListVH`. Its `serviceEndpoint` **MUST** be a map with:
 
 - `log` is **REQUIRED**. The log identifier of the list.
-- `src` is **OPTIONAL**. An `https` URL naming the location of the list. The log file is at `<src>/list.jsonl` and the witness proofs file at `<src>/list-witness.json`.
+- `src` is **OPTIONAL**. An `https` URL naming the location of the list. The log file is at `<src>/list.jsonl` and the witness proofs file at `<src>/list-witness.json`, after any trailing `/` is removed from `src`.
 
 ::: example
 The service in the DID document:
 
 ```json
 {
-  "id": "#documents",
+  "id": "#list-vh",
   "serviceEndpoint": {
     "log": "list-vh:QmbSVFP8yfGnmYxgaeYpPsftkiPPGStjjaxFDaDLxv9cef",
     "src": "https://publisher.example/list"
   },
-  "type": "DocumentList"
+  "type": "ListVH"
 }
 ```
 :::
@@ -170,7 +162,7 @@ A publisher that starts with a list **MUST** name it in the DID before the DID l
 2. If a copy of the document log holds a checkpoint, that entry and all before it count.
 3. If a copy has a different entry in the place of a checkpoint, that entry and all later ones are not from the publisher.
 4. Any other entry in a copy that lacks a checkpoint is "can't tell".
-5. After a document is withdrawn, only the entries that a checkpoint covers count, and the verifier **MUST** warn. All others are "can't tell".
+5. After a document is removed from the list, only the entries that a checkpoint covers count, and the verifier **MUST** warn. All others are "can't tell".
 6. If the list is missing, or any entry of it fails verification, the publisher is "can't tell". The verifier **MUST NOT** use the base rules instead.
 
 A publisher **SHOULD** add checkpoints regularly.
@@ -199,52 +191,27 @@ A list ends when it is deactivated, including by a [missed heartbeat](https://id
 This check is **OPTIONAL**. It asks for more than signing keys. The publisher is "yes" only if one of these also confirms the file:
 
 - **The publisher's website.** The document log there records the file, and the rules above are met. Only a did:webvh DID gives a website.
-- **[[ref: Document approvers]],** in the base.
-- **A [[ref: checkpoint]],** with a list.
+- **A [[ref: checkpoint]],** if the DID names a list.
 
-Document approvers and checkpoints are enough without the website, wherever the logs came from. The verifier **MUST NOT** then answer that the version is the newest. A did:vh DID without a list **SHOULD** name document approvers, because nothing else can confirm its files.
+A checkpoint is enough without the website, wherever the logs came from. The verifier **MUST NOT** then answer that the version is the newest. A publisher with a did:vh DID needs a list to have its files confirmed.
 
 1. The document's text **MUST** contain its log identifier, and **MUST** name the DID on a line starting `Published by: `. For a file that is not text, the reader gives the DID.
-2. A line starting `History address: ` **MAY** give the location of the document log. With did:webvh, it **MUST** be under the location that the DID gives. With did:vh, it is only a hint.
-3. To check at the website, the verifier gets the DID Log from the location that the DID gives, and the document log from the history address or elsewhere under that location.
+2. The document **SHOULD** also show the URL of its document log, as doc-vh recommends. The URL is only a hint.
+3. To check at the website, the verifier gets the DID Log from the location that the DID gives. It **MUST** get the document log from under that same location, whatever URL the document shows.
 
 ### Test Coverage
 
-*This section is non-normative.* The checker does what this specification says, except for the [proposed additions](#proposed-additions). `T` is a case in `test-cases`, `A` in `address-cases`, `L` in `list-cases` and `V` in `did-vh-cases`.
+*This section is non-normative.* The checker does what this specification says. `T` is a case in `test-cases`, `A` in `address-cases`, `L` in `list-cases` and `V` in `did-vh-cases`.
 
 | Section | Cases | Untested |
 |---|---|---|
-| [The Document Log](#the-document-log) | T01, T06, T07, T10–T15, T18, T24, T26, T54, A35 | |
-| [The Publisher DID](#the-publisher-did) | T19, T20, T37, T38, T45, V01, V07–V11, V14, A34, L14, L35 | A deactivated did:webvh DID, or a deactivated DID with a list |
-| [Base: Keys in the DID](#base-keys-in-the-did) | T02, T03, T08, T16, T21, T22, T35, T42–T47, A33 | Several signers on one entry |
-| [Document Approvers](#document-approvers) | T55, T56, A19–A32, L38, V17–V19 | |
+| [The Document Log](#the-document-log) | T01, T06, T07, T10–T15, T18, T24, T26, T54, A22 | |
+| [The Publisher DID](#the-publisher-did) | T19, T20, T37, T38, T45, V01, V07–V11, V14, A20, A21, L14, L35 | A deactivated did:webvh DID, or a deactivated DID with a list |
+| [Base: Keys in the DID](#base-keys-in-the-did) | T02, T03, T08, T16, T21, T22, T35, T42–T47, A19 | Several signers on one entry |
 | [The List](#the-list) | L01, L10, L12, L34, L36, L37 | |
 | [List Records](#list-records) | L01, L04, L05 | A list that names another DID, or cites no version |
-| [The List Service](#the-list-service) | L01, L19, L35, L39 | Two services, or one that can't be read |
+| [The List Service](#the-list-service) | L01, L19, L35, L38 | Two services, or one that can't be read |
 | [Documents on the List](#documents-on-the-list) | L01–L11, L17, L27–L29 | The earlier entries of a copy that differs from a checkpoint |
 | [When a List Ends](#when-a-list-ends) | L30–L33 | |
 | [Checking a File](#checking-a-file) | T01, T13, T32, T40, T48–T53, L13, V07, V12, V13 | The DID's heartbeat together with a list |
-| [Confirming a File](#confirming-a-file) | A01–A18, A36, L20–L26, V16–V20 | A file that is not text, at a website |
-
-### Proposed Additions
-
-*This section is non-normative.* These are proposals, and none is decided. The checker does not implement them. P1, a specific property name, was adopted as `publisherDid`.
-
-::: issue P2: A version for these rules
-The first record **MUST** have `linkVersion`, with the value `0.1` for this draft. If a verifier does not know the value, the publisher is "can't tell".
-:::
-
-::: issue P3: Defined statuses, and an effective date
-- A document's `status` **MUST** be `draft`, `final`, `superseded` or `withdrawn`.
-- A record **MAY** have `effective`, in the format of `versionTime`. Without it, a version takes effect at the `versionTime` of the entry that first made it `final`.
-- The version that applied at a given time is found from the entries up to that time. Of the versions then `final` and in effect, it is the one that took effect last. If two took effect together, it is the one published later. If there are none, no version applied.
-- "Latest" means the version that applies now, so a draft is never the latest. The `latest` value in the doc-vh register is unchanged.
-:::
-
-::: issue P4: Handing a document to another DID
-The rule that the publisher DID never changes stays. The document continues in a new log under the new DID, and each history names the other:
-
-- The first record of the new log has `continues`, with the old log's log identifier and its newest `versionId`: `{ "log": "doc-vh:Qm…", "includes": "4-Qm…" }`.
-- The next entry of the old log has `continuedBy`, with the new log identifier, and deactivates the old log.
-- A verifier **MUST NOT** treat the two as one document unless both statements are present and agree. Each version stays published by the DID its own log names.
-:::
+| [Confirming a File](#confirming-a-file) | A01–A18, A23, L20–L26, V16, V17 | A file that is not text, at a website |

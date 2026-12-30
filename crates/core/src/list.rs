@@ -17,7 +17,7 @@
 //!
 //! Records add up from entry to entry. `includes` is optional. It records a good
 //! entry of that document's history, a checkpoint, so that a copy with another
-//! entry in its place is refused. `"withdrawn": true` takes a document off the
+//! entry in its place is refused. `"removed": true` takes a document off the
 //! list for good.
 
 use serde_json::Value;
@@ -62,7 +62,7 @@ struct Checkpoint {
 struct Record<'a> {
     scid: &'a str,
     includes: Option<Checkpoint>,
-    withdrawn: bool,
+    removed: bool,
 }
 
 /// What the list says about one document.
@@ -71,7 +71,7 @@ pub struct Registration {
     /// Set when the list does not settle it: the reason.
     unknown: Option<String>,
     checkpoints: Vec<Checkpoint>,
-    pub withdrawn: bool,
+    pub removed: bool,
     /// When this copy of the list stops speaking, and why.
     ends: Option<(Time, String)>,
 }
@@ -210,11 +210,11 @@ impl DocumentList {
         };
         let states = self.log.entries.iter().filter_map(|e| e.state.as_ref());
         for record in states.flat_map(|s| read_records(&s["records"]).expect("checked by ListVh")) {
-            // Withdrawal is for good, so later records for it are ignored.
-            if record.scid == scid && !found.withdrawn {
+            // Removal is for good, so later records for it are ignored.
+            if record.scid == scid && !found.removed {
                 named = true;
                 found.checkpoints.extend(record.includes);
-                found.withdrawn = record.withdrawn;
+                found.removed = record.removed;
             }
         }
         if !named {
@@ -244,7 +244,7 @@ fn read_records(records: &Value) -> Option<Vec<Record<'_>>> {
             Some(Record {
                 scid: record["log"].as_str()?.strip_prefix(docvh::PREFIX)?,
                 includes,
-                withdrawn: match record.get("withdrawn") {
+                removed: match record.get("removed") {
                     None => false,
                     Some(value) => value.as_bool()?,
                 },
@@ -298,7 +298,7 @@ impl Registration {
                 c.number
             ));
         }
-        if self.withdrawn {
+        if self.removed {
             return Listing::CannotTell(
                 "the document was taken off the DID's list, which does not record this version"
                     .into(),
@@ -326,7 +326,7 @@ mod tests {
             json!([]),
             json!([{ "log": "doc-vh:Qm" }]),
             json!([{ "log": "doc-vh:Qm", "includes": "3-Qm" }]),
-            json!([{ "log": "doc-vh:Qm", "withdrawn": true }]),
+            json!([{ "log": "doc-vh:Qm", "removed": true }]),
         ] {
             assert!(check(good.clone()), "{good}");
         }
@@ -337,7 +337,7 @@ mod tests {
             json!([{ "log": "Qm" }]),
             json!([{ "log": "doc-vh:Qm", "includes": 3 }]),
             json!([{ "log": "doc-vh:Qm", "includes": "Qm" }]),
-            json!([{ "log": "doc-vh:Qm", "withdrawn": "yes" }]),
+            json!([{ "log": "doc-vh:Qm", "removed": "yes" }]),
             json!([{ "log": "doc-vh:Qm" }, { "log": 1 }]),
         ] {
             assert!(!check(bad.clone()), "{bad}");

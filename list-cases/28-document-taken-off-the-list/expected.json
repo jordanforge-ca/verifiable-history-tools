@@ -22,6 +22,6 @@
   "status": "must-pass",
   "title": "The document was taken off the list, which records none of its entries",
   "warnings": [
-    "document-withdrawn"
+    "document-removed"
   ]
 }

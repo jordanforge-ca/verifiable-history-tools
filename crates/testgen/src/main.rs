@@ -1549,8 +1549,7 @@ async fn short_did_histories() -> Vec<Case> {
     ]
 }
 
-/// A DID the reader expects, a first entry that cites no DID version, and
-/// approvers the DID names.
+/// A DID the reader expects, and a first entry that cites no DID version.
 async fn what_the_reader_brings() -> Vec<Case> {
     let s = story(Setup::default()).await;
     let (h, d) = (s.log.jsonl(), s.did.jsonl());
@@ -1586,52 +1585,6 @@ async fn what_the_reader_brings() -> Vec<Case> {
             &s.k[1],
         )
         .await;
-
-    let approver = Key::ml_dsa("approver A");
-    let did = Did::create_with(
-        "2025-01-05T09:00:00Z",
-        Version::V1_1,
-        PUBLISHER,
-        &Key::ml_dsa("DID update key"),
-        &[&s.k[0], &s.k[1]],
-        Style::Reference,
-        None,
-        vec![json!({
-            "id": "#document-approvers",
-            "type": "DocumentApprovers",
-            "serviceEndpoint": "https://publisher.example/",
-            "witness": { "threshold": 1, "witnesses": [{ "id": approver.hash() }] },
-        })],
-    )
-    .await;
-    let mut log = Log::start(
-        "2025-01-10T09:00:00Z",
-        draft(&did.cites(1)),
-        &[&s.k[1]],
-        json!({}),
-        &s.k[0],
-    )
-    .await;
-    let approved = text(&log.scid, "1.0", "Check the widget before use.");
-    log.append(
-        "2025-01-15T09:00:00Z",
-        record(&did.id, "1.0", "final", &approved),
-        json!({}),
-        &s.k[1],
-    )
-    .await;
-    let approvals = log.witness_file(&approver, 2).await;
-    let needs_approval = |name, title, description, five| {
-        Case::new(
-            name,
-            title,
-            description,
-            &approved,
-            log.jsonl(),
-            did.jsonl(),
-            five,
-        )
-    };
 
     vec![
         Case::new(
@@ -1681,22 +1634,5 @@ async fn what_the_reader_brings() -> Vec<Case> {
             d,
             "y???y",
         ),
-        needs_approval(
-            "55-approval-missing",
-            "The DID names an approver for its documents, and no approval was given",
-            "The checker never skips a rule that the DID states.",
-            "y??yy",
-        )
-        .expect("approvals", 0),
-        needs_approval(
-            "56-approval-given",
-            "The same, with the approver's signature",
-            "An approval of the newest entry covers those before it.",
-            "y?yyy",
-        )
-        .file("doc-witness.json", approvals)
-        .input("historyWitness", "doc-witness.json")
-        .expect("approvals", 1)
-        .expect("confirmedBy", "approvers"),
     ]
 }

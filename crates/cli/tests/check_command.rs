@@ -40,14 +40,6 @@ fn the_exit_status_gives_the_answer() {
 }
 
 #[test]
-fn a_missing_approval_is_never_a_yes() {
-    let folder = "test-cases/55-approval-missing";
-    assert_eq!(status(&[&format!("{folder}/document.md")]), CANT_TELL);
-    let folder = "test-cases/56-approval-given";
-    assert_eq!(status(&[&format!("{folder}/document.md")]), YES);
-}
-
-#[test]
 fn the_address_confirms_a_genuine_file_and_not_a_false_one() {
     let at = |case: &str| {
         let file = format!("{case}/document.md");

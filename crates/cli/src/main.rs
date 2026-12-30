@@ -66,18 +66,18 @@ struct CheckArgs {
     #[arg(long)]
     did_witness: Vec<PathBuf>,
     /// The DID's signed list of documents, if the DID names one. May be
-    /// repeated. Default: list.jsonl beside the file. Approvals are read from
-    /// NAME-witness.json beside each one.
+    /// repeated. Default: list.jsonl beside the file. Its endorsers' proofs are
+    /// read from NAME-witness.json beside each one.
     #[arg(long)]
     list: Vec<PathBuf>,
     /// Folder holding the saved history files, in place of the ones beside the
     /// file: did.jsonl, the DID's list if it names one, and one or more document
-    /// histories (NAME.jsonl), each with its approvals (NAME-witness.json).
+    /// histories (NAME.jsonl), each with its witness proofs (NAME-witness.json).
     #[arg(long, conflicts_with_all = ["history", "history_witness", "did_history", "did_witness", "list"])]
     saved: Option<PathBuf>,
     /// Folder holding what was just fetched from the address the DID gives, with
-    /// the same names. The publisher is then a yes only if that address,
-    /// approvers or a list confirms this version.
+    /// the same names. The publisher is then a yes only if that address
+    /// or a list confirms this version.
     #[arg(long)]
     at_address: Option<PathBuf>,
     /// Require that, even when the address was not reached.
@@ -128,11 +128,9 @@ pub struct Files {
     pub history_witness: Option<Vec<u8>>,
     pub did_histories: Vec<Vec<u8>>,
     pub did_witnesses: Vec<Vec<u8>>,
-    /// Copies of the DID's list, each with its approvals if it has any.
+    /// Copies of the DID's list, each with its endorsers' proofs if it has any.
     pub lists: Vec<(Vec<u8>, Option<Vec<u8>>)>,
     pub other_histories: Vec<Vec<u8>>,
-    /// More approvals, from the publisher's address.
-    pub approvals: Vec<Vec<u8>>,
 }
 
 /// What the reader asks.
@@ -151,13 +149,12 @@ impl Files {
             media_type: &self.media_type,
             history: &self.history,
             history_witness: self.history_witness.as_deref(),
-            approvals: self.approvals.iter().map(Vec::as_slice).collect(),
             did_histories: self.did_histories.iter().map(Vec::as_slice).collect(),
             did_witnesses: self.did_witnesses.iter().map(Vec::as_slice).collect(),
             lists: self
                 .lists
                 .iter()
-                .map(|(list, approvals)| (list.as_slice(), approvals.as_deref()))
+                .map(|(list, proofs)| (list.as_slice(), proofs.as_deref()))
                 .collect(),
             want: ask.want,
             log_id: ask.log_id,
@@ -182,7 +179,7 @@ impl Files {
 pub struct Folder {
     did_history: Option<Vec<u8>>,
     did_witness: Option<Vec<u8>>,
-    /// Each document history, with its approvals if it has any.
+    /// Each document history, with its witness proofs if it has any.
     histories: Vec<(Vec<u8>, Option<Vec<u8>>)>,
 }
 
@@ -230,7 +227,7 @@ impl Folder {
             histories: self
                 .histories
                 .iter()
-                .map(|(log, approvals)| (log.as_slice(), approvals.as_deref()))
+                .map(|(log, proofs)| (log.as_slice(), proofs.as_deref()))
                 .collect(),
         }
     }
@@ -261,12 +258,12 @@ pub fn read(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))
 }
 
-/// A list of documents, with its approvals from NAME-witness.json if there.
+/// A list of documents, with its endorsers' proofs from NAME-witness.json if there.
 pub fn read_list(path: &Path) -> Result<(Vec<u8>, Option<Vec<u8>>), String> {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let approvals = path.with_file_name(format!("{stem}-witness.json"));
-    let approvals = approvals.exists().then(|| read(&approvals)).transpose()?;
-    Ok((read(path)?, approvals))
+    let proofs = path.with_file_name(format!("{stem}-witness.json"));
+    let proofs = proofs.exists().then(|| read(&proofs)).transpose()?;
+    Ok((read(path)?, proofs))
 }
 
 pub fn media_type_for(path: &Path) -> &'static str {
@@ -314,8 +311,6 @@ fn run_check(args: CheckArgs) -> Result<ExitCode, String> {
         if files.history.is_empty() {
             files.history = site.history;
             files.history_witness = site.history_witness;
-        } else {
-            files.approvals.extend(site.history_witness);
         }
         files.did_histories.append(&mut site.did_histories);
         files.did_witnesses.append(&mut site.did_witnesses);
@@ -450,7 +445,6 @@ fn print_report(report: &Report, confirm: bool) {
             .iter()
             .map(|by| match by {
                 ConfirmedBy::Address => "its own address",
-                ConfirmedBy::Approvers => "the approvers it names",
                 ConfirmedBy::List => "its list, which records this version",
             })
             .collect();
@@ -459,12 +453,6 @@ fn print_report(report: &Report, confirm: bool) {
         } else {
             println!("Confirmed by: {}", by.join(", and "));
         }
-    }
-    if let Some(count) = &report.approvals {
-        println!(
-            "Approvals: {} given, {} needed. The DID names the approvers.",
-            count.given, count.needed
-        );
     }
     for (name, entry) in [("DID", &report.did_entry), ("list", &report.list_entry)] {
         if let Some(entry) = entry {

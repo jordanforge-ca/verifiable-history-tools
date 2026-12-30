@@ -106,8 +106,6 @@ enum Setup {
     NoEndorser,
     /// The list's endorser also signs the list, which is against the rules.
     SelfApproved,
-    /// The DID also names approvers for its documents.
-    ApproversInDid,
 }
 
 async fn publisher(setup: Setup) -> Publisher {
@@ -146,21 +144,13 @@ async fn publisher(setup: Setup) -> Publisher {
     .await;
     // The only change the DID needs for its documents, however many.
     did.services = vec![json!({
-        "id": "#documents",
-        "type": "DocumentList",
+        "id": "#list-vh",
+        "type": "ListVH",
         "serviceEndpoint": {
             "log": format!("list-vh:{}", list.scid),
             "src": "https://publisher.example/list",
         },
     })];
-    if setup == Setup::ApproversInDid {
-        did.services.push(json!({
-            "id": "#document-approvers",
-            "type": "DocumentApprovers",
-            "serviceEndpoint": "https://publisher.example/",
-            "witness": needs_approver(&Key::ml_dsa("approver A"))["witness"],
-        }));
-    }
     did.update("2025-01-06T10:00:00Z", &controller, before, None)
         .await;
     did.update("2025-01-07T09:00:00Z", &controller, &[&credential], None)
@@ -549,15 +539,14 @@ async fn not_registered(p: &Publisher) -> Vec<Case> {
             [
                 "14-document-dated-before-its-did",
                 "The list names a document that is dated before the DID version it cites",
-                "Nobody could have cited that version so early, so the date is wrong. The list still vouches for the document.",
+                "Nobody could have cited that version so early, so the date is wrong. The answer is the same without a list (address case 21).",
             ],
             STRAY,
             &early,
             &early_list,
-            "y?yyy",
+            "y?nny",
         )
-        .await
-        .warns(&["dated-before-cited-did-version"]),
+        .await,
     ]
 }
 
@@ -844,7 +833,7 @@ async fn at_address(p: &Publisher) -> Vec<Case> {
 async fn checkpoints_and_endings(p: &Publisher) -> Vec<Case> {
     let nothing = json!({});
     let widget = format!("doc-vh:{}", p.widget.log.scid);
-    let withdrawn = || json!({ "log": widget, "withdrawn": true });
+    let removed = || json!({ "log": widget, "removed": true });
     let again = p
         .listed(
             &p.recording,
@@ -854,15 +843,10 @@ async fn checkpoints_and_endings(p: &Publisher) -> Vec<Case> {
         )
         .await;
     let off = p
-        .listed(
-            &p.list,
-            "2025-08-01T09:00:00Z",
-            withdrawn(),
-            nothing.clone(),
-        )
+        .listed(&p.list, "2025-08-01T09:00:00Z", removed(), nothing.clone())
         .await;
     let recorded_then_off = p
-        .listed(&p.recording, "2025-08-01T09:00:00Z", withdrawn(), nothing)
+        .listed(&p.recording, "2025-08-01T09:00:00Z", removed(), nothing)
         .await;
     let closed = p
         .listed(
@@ -908,7 +892,7 @@ async fn checkpoints_and_endings(p: &Publisher) -> Vec<Case> {
             "yn??y",
         )
         .await
-        .warns(&["document-withdrawn"]),
+        .warns(&["document-removed"]),
         p.check(
             [
                 "29-recorded-version-of-a-document-taken-off",
@@ -922,7 +906,7 @@ async fn checkpoints_and_endings(p: &Publisher) -> Vec<Case> {
         )
         .await
         .expect("recordedByList", true)
-        .warns(&["document-withdrawn"]),
+        .warns(&["document-removed"]),
         p.check(
             [
                 "30-list-closed-after-this-version",
@@ -1050,27 +1034,11 @@ async fn setups(p: &Publisher) -> Vec<Case> {
         cases.push(case);
     }
 
-    let q = publisher(Setup::ApproversInDid).await;
-    cases.push(
-        q.check(
-            [
-                "38-approvers-in-the-did-and-a-list",
-                "A DID that names a list, and approvers for its documents too",
-                "With a list, only the list's endorser counts. The others are not used, and the reader is told.",
-            ],
-            &q.widget.v3,
-            &q.widget.log,
-            &q.list,
-            "y?yyy",
-        )
-        .await
-        .warns(&["approvers-not-used"]),
-    );
     let q = publisher(Setup::MovedUp).await;
     cases.push(
         q.check(
             [
-                "39-list-added-to-an-older-did",
+                "38-list-added-to-an-older-did",
                 "A publisher that started without a list and added one later",
                 "It works, and the checker says what an old DID history could hide (case 19).",
             ],

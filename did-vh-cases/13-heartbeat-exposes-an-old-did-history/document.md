@@ -3,7 +3,6 @@
 Version 1.0
 
 Published by: did:vh:QmNfndQhZvQYWydiayCK2rHZhyVKgHt5dzZznn8zND64Tm
-Document history: doc-vh:QmaLvwaivLiozxTVarqsdwqyPMSsyAK8LYWXbFSAZbHTQh
-History address: https://files.example/widget/doc.jsonl
+Document history: [doc-vh:QmaLvwaivLiozxTVarqsdwqyPMSsyAK8LYWXbFSAZbHTQh](https://files.example/widget/doc.jsonl)
 
 The widget is safe in water.

@@ -109,16 +109,8 @@ pub struct Change {
 pub enum ConfirmedBy {
     /// The publisher's own address holds this file.
     Address,
-    /// Enough of the approvers that the DID names approved this version.
-    Approvers,
     /// The DID's list records this version.
     List,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct ApprovalCount {
-    pub needed: u64,
-    pub given: u64,
 }
 
 /// The newest entry of a history that the answers rely on. A later one could
@@ -141,8 +133,6 @@ pub struct Report {
     /// What confirms question 3 beyond the signing keys. Empty when nothing
     /// does, or when question 3 is not "yes".
     pub confirmed_by: Vec<ConfirmedBy>,
-    /// Set when the DID names approvers for its documents, and no list.
-    pub approvals: Option<ApprovalCount>,
     /// The newest DID entry and list entry given.
     pub did_entry: Option<ReliedOn>,
     pub list_entry: Option<ReliedOn>,
