@@ -24,7 +24,7 @@ fn next(key: &Key) -> Value {
 
 /// The state of a list entry. `records` are the ones this entry adds.
 fn listing(did: &str, records: Value) -> Value {
-    json!({ "publisher": did, "records": records })
+    json!({ "publisherDid": did, "records": records })
 }
 
 fn needs_approver(approver: &Key) -> Value {

@@ -21,7 +21,7 @@ The first three each have one named rule in
 
 ## Question 1. How does a document name its DID?
 
-**Provisional choice:** each version record has an extra `publisher` property.
+**Provisional choice:** each version record has an extra `publisherDid` property.
 `doc-vh` allows extra properties. No new VH Log parameter is added.
 
 **What the tests show:**
@@ -43,7 +43,7 @@ the DID is needed.
 The check at the publisher's address also needs the DID in the document's own
 text. For now that is a line starting `Published by: `. It is provisional too.
 
-**It can cite a DID version.** `publisher` can end in `?versionId=…`, the way
+**It can cite a DID version.** `publisherDid` can end in `?versionId=…`, the way
 `did:webvh` points to one version of a DID. That version must be in the DID
 history and, without a list, must list the key that signs the entry. If not, the
 answer is "no" ([address cases 33 and 34](address-cases)). The first entry must
@@ -283,14 +283,14 @@ This follows the `whois` example in VH Log. The list is a VH Log of its own kind
 documents by their permanent IDs:
 
 ```json
-{ "publisher": "did:webvh:Qm…", "records": [{ "log": "doc-vh:Qm…" }] }
+{ "publisherDid": "did:webvh:Qm…", "records": [{ "log": "doc-vh:Qm…" }] }
 ```
 
 A later entry can record a good entry of that document's history, a checkpoint. A
 publisher should do this regularly, and at once if a key may be stolen:
 
 ```json
-{ "publisher": "did:webvh:Qm…", "records": [{ "log": "doc-vh:Qm…", "includes": "3-Qm…" }] }
+{ "publisherDid": "did:webvh:Qm…", "records": [{ "log": "doc-vh:Qm…", "includes": "3-Qm…" }] }
 ```
 
 `"withdrawn": true` in a record takes the document off the list for good.

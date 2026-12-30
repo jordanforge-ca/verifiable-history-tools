@@ -2,6 +2,6 @@
 
 Version 1.1
 
-Document history: doc-vh:QmXnQ78mpdEga6EFsWbveRyHVDqsRDssngppp7S8wi1Whu
+Document history: doc-vh:QmbXYuDKjpYCsYyFsvEe6SZDwSQcpktiq166ck5YqVj5PW
 
 Check the plug before use.

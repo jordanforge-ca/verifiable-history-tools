@@ -23,7 +23,7 @@ pub struct Publisher {
     pub version_id: Option<String>,
 }
 
-/// Provisional: an extra `publisher` property in the version record. It holds
+/// Provisional: an extra `publisherDid` property in the version record. It holds
 /// a DID, or a DID with `?versionId=` to cite one version of it.
 pub struct PublisherProperty;
 
@@ -33,9 +33,9 @@ impl PublisherNaming for PublisherProperty {
     }
 }
 
-/// Reads the `publisher` property. A signed list has it too.
+/// Reads the `publisherDid` property. A signed list has it too.
 pub fn publisher_in(record: &Value) -> Option<Publisher> {
-    let text = record.get("publisher")?.as_str()?;
+    let text = record.get("publisherDid")?.as_str()?;
     let (did, version_id) = match text.split_once("?versionId=") {
         Some((did, version_id)) => (did, Some(version_id.to_string())),
         None => (text, None),

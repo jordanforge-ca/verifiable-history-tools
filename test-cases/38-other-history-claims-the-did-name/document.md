@@ -2,6 +2,6 @@
 
 Version 1.0
 
-Document history: doc-vh:QmcxTkeJeuCeVUwbmMTyYZjrUn6LLRJjY8mC5wbf4L439H
+Document history: doc-vh:QmWorjUNiT2ety8UtxQtaVK818d9ET4hkyzuJHuuvNmEUs
 
 The widget is safe in water.

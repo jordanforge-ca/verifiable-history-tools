@@ -181,7 +181,7 @@ def record(number):
     """The version record of the newest entry, with its identifiers shortened."""
     last = (folder(number) / "doc.jsonl").read_text().splitlines()[-1]
     text = html.escape(shorten(json.dumps(json.loads(last)["state"], indent=2)), quote=False)
-    return re.sub(r'(  "publisher": .*?)(,?)\n', r"<mark>\1</mark>\2\n", text)
+    return re.sub(r'(  "publisherDid": .*?)(,?)\n', r"<mark>\1</mark>\2\n", text)
 
 
 def last_state(number, name):

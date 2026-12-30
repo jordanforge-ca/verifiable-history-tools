@@ -11,7 +11,7 @@
 //! The list is a VH Log of its own kind, [`ListVh`]. The `state` of an entry is
 //!
 //! ```json
-//! { "publisher": "did:…?versionId=1-Qm…",
+//! { "publisherDid": "did:…?versionId=1-Qm…",
 //!   "records": [ { "log": "doc-vh:Qm…", "includes": "3-Qm…" } ] }
 //! ```
 //!
@@ -39,7 +39,7 @@ pub struct ListVh;
 
 impl Extension for ListVh {
     fn check_state(&self, state: &Value, earlier: &[&Value]) -> Result<(), String> {
-        let named = publisher_in(state).ok_or("the list entry has no 'publisher'")?;
+        let named = publisher_in(state).ok_or("the list entry has no 'publisherDid'")?;
         if let Some(first) = earlier.first().and_then(|s| publisher_in(s))
             && first.did != named.did
         {
@@ -319,7 +319,7 @@ mod tests {
     #[test]
     fn an_entry_that_cannot_be_read_is_refused() {
         let check = |records: Value| {
-            let state = json!({ "publisher": "did:vh:Qm", "records": records });
+            let state = json!({ "publisherDid": "did:vh:Qm", "records": records });
             ListVh.check_state(&state, &[]).is_ok()
         };
         for good in [
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn the_publisher_of_a_list_cannot_change() {
-        let entry = |did: &str| json!({ "publisher": did, "records": [] });
+        let entry = |did: &str| json!({ "publisherDid": did, "records": [] });
         let first = entry("did:vh:Qm?versionId=1-Qm");
         assert!(ListVh.check_state(&entry("did:vh:Qm"), &[&first]).is_ok());
         assert!(ListVh.check_state(&entry("did:vh:Qn"), &[&first]).is_err());

@@ -33,7 +33,7 @@ fn text(scid: &str, version: &str, advice: &str) -> String {
 }
 
 fn draft(publisher: &str) -> Value {
-    json!({ "version": "1.0", "status": "draft", "title": "Widget Safety Notice", "publisher": publisher })
+    json!({ "version": "1.0", "status": "draft", "title": "Widget Safety Notice", "publisherDid": publisher })
 }
 
 fn record(publisher: &str, version: &str, status: &str, document: &str) -> Value {
@@ -41,7 +41,7 @@ fn record(publisher: &str, version: &str, status: &str, document: &str) -> Value
         "version": version,
         "status": status,
         "title": "Widget Safety Notice",
-        "publisher": publisher,
+        "publisherDid": publisher,
         "files": [{ "hash": multihash(document.as_bytes()), "mediaType": "text/markdown" }],
     })
 }
@@ -837,7 +837,7 @@ async fn did_rules() -> Vec<Case> {
     unnamed_record
         .as_object_mut()
         .expect("an object")
-        .remove("publisher");
+        .remove("publisherDid");
     unnamed
         .append("2025-01-15T09:00:00Z", unnamed_record, json!({}), &k1)
         .await;

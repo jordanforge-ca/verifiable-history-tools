@@ -453,7 +453,7 @@ async fn listed() -> Listed {
     let list_approver = Key::ml_dsa("list approver key");
     let mut did = Did::create(&[], &[], json!({})).await;
     let cites = did.cites();
-    let listing = |records: Value| json!({ "publisher": cites, "records": records });
+    let listing = |records: Value| json!({ "publisherDid": cites, "records": records });
     let mut list = Log::start(
         "2025-01-06T09:00:00Z",
         listing(json!([])),
