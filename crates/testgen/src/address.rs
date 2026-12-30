@@ -1,5 +1,4 @@
-//! Writes `address-cases/`: the check at the publisher's own address, with
-//! optional approvers.
+//! Writes `address-cases/`: the check at the publisher's own address.
 //!
 //! `address/` holds what the address returned. `carried/` holds files that
 //! came with a copy.
@@ -11,18 +10,16 @@ use crate::{Case, NOW, PUBLISHER, draft, record};
 
 const THEFT: &str = "2026-11-20T09:00:00Z";
 const ADVICE: &str = "This widget is safe in water.";
-const HISTORY_ADDRESS: &str = "https://publisher.example/notices/widget/doc.jsonl";
+const HISTORY_URL: &str = "https://publisher.example/notices/widget/doc.jsonl";
 const FIRST_DATES: [&str; 2] = ["2025-01-10T09:00:00Z", "2025-01-15T09:00:00Z"];
 
-const AT_ADDRESS: &str = "address/doc-witness.json";
-const CARRIED: &str = "carried/doc-witness.json";
 const YES: &str = "yes";
 const NO: &str = "no";
 const NOT_CONFIRMED: &str = "cant_tell";
 
 fn text(did: &str, scid: &str, version: &str, advice: &str) -> String {
     format!(
-        "# Widget Safety Notice\n\nVersion {version}\n\nPublished by: {did}\nDocument history: doc-vh:{scid}\nHistory address: {HISTORY_ADDRESS}\n\n{advice}\n"
+        "# Widget Safety Notice\n\nVersion {version}\n\nPublished by: {did}\nDocument history: [doc-vh:{scid}]({HISTORY_URL})\n\n{advice}\n"
     )
 }
 
@@ -65,36 +62,10 @@ impl Case {
             .file("carried/doc.jsonl", history.jsonl())
             .input("held", "carried")
     }
-
-    /// An approvals file, and how many approvals in it count.
-    fn approvals(self, name: &'static str, approvals: String, count: u64) -> Case {
-        self.file(name, approvals).expect("approvals", count)
-    }
 }
 
 fn document_key(i: u8) -> Key {
     Key::ml_dsa(&format!("document key {i}"))
-}
-
-fn approvers(names: &[&str]) -> Vec<Key> {
-    names
-        .iter()
-        .map(|name| Key::ml_dsa(&format!("approver {name}")))
-        .collect()
-}
-
-/// The service that says a DID's documents need any 2 of these 3 approvers.
-fn needs(names: [&str; 3]) -> Vec<Value> {
-    let witnesses: Vec<Value> = approvers(&names)
-        .iter()
-        .map(|key| json!({ "id": key.hash() }))
-        .collect();
-    vec![json!({
-        "id": "#document-approvers",
-        "type": "DocumentApprovers",
-        "serviceEndpoint": "https://publisher.example/",
-        "witness": { "threshold": 2, "witnesses": witnesses },
-    })]
 }
 
 /// A document history whose first entry is a draft, so that the text of
@@ -140,8 +111,6 @@ struct Publisher {
     id: String,
     /// The DID, with its first version cited.
     cites: String,
-    /// The `versionId` of the DID version that removed the old key.
-    second_version: String,
     did: String,
     log: Log,
     v1: String,
@@ -149,12 +118,10 @@ struct Publisher {
 }
 
 impl Publisher {
-    /// `services` are in the DID from its first entry. `later` replaces them on
-    /// 1 September 2025.
-    async fn new(services: Vec<Value>, later: Option<Vec<Value>>) -> Publisher {
+    async fn new() -> Publisher {
         let k = [0, 1, 2].map(document_key);
         let controller = Key::ml_dsa("DID update key");
-        let mut did = Did::create_with(
+        let mut did = Did::create(
             "2025-01-05T09:00:00Z",
             Version::V1_1,
             PUBLISHER,
@@ -162,19 +129,12 @@ impl Publisher {
             &[&k[0], &k[1]],
             Style::Reference,
             None,
-            services,
         )
         .await;
         let id = did.id.clone();
-        let cites = format!("{id}?versionId={}", did.version_id());
+        let cites = did.cites(1);
         did.update("2025-06-01T09:00:00Z", &controller, &[&k[2]], None)
             .await;
-        let second_version = did.version_id();
-        if let Some(later) = later {
-            did.services = later;
-            did.update("2025-09-01T09:00:00Z", &controller, &[&k[2]], None)
-                .await;
-        }
 
         let advice = "Check it before use.";
         let (mut log, v1) = started(&cites, FIRST_DATES, [&k[0], &k[1]], advice, |t| t).await;
@@ -196,12 +156,30 @@ impl Publisher {
         Publisher {
             id,
             cites,
-            second_version,
             did: did.jsonl(),
             log,
             v1,
             v2,
         }
+    }
+
+    /// The same DID, if its second version had kept both keys.
+    async fn did_with_both_keys(&self) -> Did {
+        let controller = Key::ml_dsa("DID update key");
+        let k = [0, 1].map(document_key);
+        let mut did = Did::create(
+            "2025-01-05T09:00:00Z",
+            Version::V1_1,
+            PUBLISHER,
+            &controller,
+            &[&k[0], &k[1]],
+            Style::Reference,
+            None,
+        )
+        .await;
+        did.update("2025-06-01T09:00:00Z", &controller, &[&k[0], &k[1]], None)
+            .await;
+        did
     }
 
     /// The DID history as it was after `count` entries.
@@ -245,14 +223,13 @@ impl Publisher {
 
 pub async fn cases() -> Vec<Case> {
     let mut cases = address_alone().await;
-    cases.extend(with_approvers().await);
     cases.extend(links().await);
     cases
 }
 
-/// The DID names no approvers.
+/// Files at the address, and files that only came with a copy.
 async fn address_alone() -> Vec<Case> {
-    let p = Publisher::new(vec![], None).await;
+    let p = Publisher::new().await;
     // What the DID history said before the old key was removed.
     let old_did = p.did_after(1);
     let k = [0, 1].map(document_key);
@@ -426,7 +403,7 @@ async fn address_alone() -> Vec<Case> {
         case(
             "17-website-and-signing-key-taken",
             "The website is broken into and a signing key is taken",
-            "Not solved unless the DID names approvers (case 22). The false version is at the real address and signed with a real key.",
+            "Not solved here. The false version is at the real address and signed with a real key. A list that records the last good entry stops this (list case 24).",
             &in_use_text,
             [NOT_CONFIRMED, NOT_CONFIRMED],
         )
@@ -444,186 +421,19 @@ async fn address_alone() -> Vec<Case> {
     ]
 }
 
-/// The DID says its documents need any 2 of 3 approvers.
-async fn with_approvers() -> Vec<Case> {
-    const FIRST: [&str; 3] = ["A", "B", "C"];
-    const SECOND: [&str; 3] = ["D", "E", "F"];
-    let two = approvers(&["A", "B"]);
-
-    let p = Publisher::new(needs(FIRST), None).await;
-    let genuine = p.log.approved_by(&two).await;
-    let before_v2 = p.log.first_entries(3).approved_by(&two).await;
-    let (stolen, stolen_text) = p.with_key_in_use().await;
-    let one_twice = stolen.approved_by(&approvers(&["A", "A"])).await;
-    let unknown = stolen
-        .approved_by(&approvers(&["thief 1", "thief 2"]))
-        .await;
-    let by_two = stolen.approved_by(&two).await;
-    let mut cases = vec![
-        case(
-            "19-approved-version",
-            "The newest version, approved, and the address was reached",
-            "Two of the three approvers the DID names approved it, and the address holds it.",
-            &p.v2,
-            [YES, YES],
-        )
-        .at_address(&p.did, &p.log)
-        .approvals(AT_ADDRESS, genuine.clone(), 2)
-        .expect("confirmedBy", "address, approvers"),
-        case(
-            "20-approved-address-not-reached",
-            "A genuine copy with its approvals saved beside it, and the address was not reached",
-            "Enough approvals confirm it without the address. They do not show whether anything is newer.",
-            &p.v2,
-            [YES, NOT_CONFIRMED],
-        )
-        .carried(&p.did, &p.log)
-        .approvals(CARRIED, genuine.clone(), 2)
-        .expect("confirmedBy", "approvers"),
-        case(
-            "21-not-approved-yet",
-            "A genuine new version that has not been approved yet",
-            "The cost of approvers: it is not confirmed until enough of them approve.",
-            &p.v2,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .at_address(&p.did, &p.log)
-        .approvals(AT_ADDRESS, before_v2, 0),
-        case(
-            "22-website-and-signing-key-taken-approvers-named",
-            "The website and a signing key are taken, and the DID names approvers",
-            "Without approvers this is case 17, which is not solved. Approvals of the genuine versions do not cover the false one.",
-            &stolen_text,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .at_address(&p.did, &stolen)
-        .approvals(AT_ADDRESS, genuine, 0),
-        case(
-            "23-one-approver-key-taken-too",
-            "The same, and one approver's key is taken and used twice",
-            "One approver counts once.",
-            &stolen_text,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .at_address(&p.did, &stolen)
-        .approvals(AT_ADDRESS, one_twice, 1),
-        case(
-            "24-thief-uses-own-approvers",
-            "The same, approved by keys the DID does not name",
-            "Only the approvers the DID names count.",
-            &stolen_text,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .at_address(&p.did, &stolen)
-        .approvals(AT_ADDRESS, unknown, 0),
-        case(
-            "25-two-approver-keys-taken-too",
-            "The website, a signing key and two approvers' keys are taken",
-            "Not solved. That is as many approvers as the DID asks for.",
-            &stolen_text,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .at_address(&p.did, &stolen)
-        .approvals(AT_ADDRESS, by_two, 2)
-        .open("approvers named in the DID"),
-    ];
-
-    // The approvers are replaced on 1 September 2025.
-    let p = Publisher::new(needs(FIRST), Some(needs(SECOND))).await;
-    let former = p.log.approved_by(&two).await;
-    let newest = p.log.approved_by(&approvers(&["D", "E"])).await;
-    let (stolen, stolen_text) = p.backdated().await;
-    let by_former = stolen.approved_by(&two).await;
-    cases.extend([
-        case(
-            "26-replaced-approvers-keys-taken",
-            "The website, an old signing key and two replaced approvers' keys are taken",
-            "The approvers in the newest DID version count, whatever date the false version claims.",
-            &stolen_text,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .at_address(&p.did, &stolen)
-        .approvals(AT_ADDRESS, by_former.clone(), 0),
-        case(
-            "27-old-did-history-hides-new-approvers",
-            "The same keys, and an old DID history that hides the change of approvers",
-            "Not solved. Nothing in the saved files shows that the approvers were replaced.",
-            &stolen_text,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .carried(&p.did_after(2), &stolen)
-        .approvals(CARRIED, by_former, 2)
-        .open("approvers named in the DID"),
-        case(
-            "28-new-approvers-have-not-approved",
-            "A genuine version, approved only by approvers who were replaced since",
-            "The cost of counting only the newest approvers.",
-            &p.v1,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .carried(&p.did, &p.log)
-        .approvals(CARRIED, former, 0),
-        case(
-            "29-new-approvers-approved-newest-version",
-            "The same, after the new approvers approved the newest version",
-            "An approval covers every earlier entry too, so approving the newest covers the whole history.",
-            &p.v1,
-            [YES, NO],
-        )
-        .carried(&p.did, &p.log)
-        .approvals(CARRIED, newest, 2)
-        .expect("confirmedBy", "approvers"),
-    ]);
-
-    // The DID first names approvers on 1 September 2025.
-    let p = Publisher::new(vec![], Some(needs(FIRST))).await;
-    let (stolen, stolen_text) = p.backdated().await;
-    cases.extend([
-        case(
-            "30-false-version-dated-before-the-rule",
-            "The website and an old signing key are taken, and the false version is dated before the DID named approvers",
-            "The rule covers every version, whatever its date.",
-            &stolen_text,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .at_address(&p.did, &stolen)
-        .expect("approvals", 0),
-        case(
-            "31-old-did-history-hides-the-rule",
-            "The same, and the website serves a DID history from before the rule",
-            "Not solved. A DID that names its approvers from its first entry is not open to this.",
-            &stolen_text,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .at_address(&p.did_after(2), &stolen)
-        .open("approvers named in the DID"),
-    ]);
-
-    let mut unreadable = needs(FIRST);
-    unreadable[0]["witness"]["threshold"] = json!(4);
-    let p = Publisher::new(unreadable, None).await;
-    cases.push(
-        case(
-            "32-approvers-cannot-be-read",
-            "The DID asks for 4 approvals from 3 approvers",
-            "A rule that makes no sense is never skipped.",
-            &p.v2,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
-        )
-        .at_address(&p.did, &p.log),
-    );
-    cases
-}
-
 /// The links between the document, its history and the DID.
 async fn links() -> Vec<Case> {
-    let p = Publisher::new(vec![], None).await;
+    let p = Publisher::new().await;
     let k = [0, 1, 2].map(document_key);
     let first_keys = [&k[0], &k[1]];
     let advice = "Check it before use.";
 
-    let wrong = format!("{}?versionId={}", p.id, p.second_version);
-    let (wrong_log, wrong_text) = started(&wrong, FIRST_DATES, first_keys, advice, |t| t).await;
+    // The DID listed the new key by July, but not in its first version.
+    let july = ["2025-07-10T09:00:00Z", "2025-07-15T09:00:00Z"];
+    let (wrong_log, wrong_text) = started(&p.cites, july, [&k[2], &k[1]], advice, |t| t).await;
+    let steady = p.did_with_both_keys().await;
+    let (early_log, early_text) =
+        started(&steady.cites(2), FIRST_DATES, first_keys, advice, |t| t).await;
     let made_up = format!("{}?versionId=1-{}", p.id, k[0].hash());
     let (made_up_log, made_up_text) =
         started(&made_up, FIRST_DATES, first_keys, advice, |t| t).await;
@@ -648,7 +458,7 @@ async fn links() -> Vec<Case> {
 
     vec![
         case(
-            "33-cited-did-version-does-not-list-the-key",
+            "19-cited-did-version-does-not-list-the-key",
             "The first entry cites a DID version that does not list its signing key",
             "The DID listed the key on the entry's date, but not in the version it cites.",
             &wrong_text,
@@ -656,7 +466,7 @@ async fn links() -> Vec<Case> {
         )
         .at_address(&p.did, &wrong_log),
         case(
-            "34-cited-did-version-does-not-exist",
+            "20-cited-did-version-does-not-exist",
             "The first entry cites a DID version that is not in the DID history",
             "The identifier holds a hash, so nobody can guess it before the version exists.",
             &made_up_text,
@@ -664,7 +474,15 @@ async fn links() -> Vec<Case> {
         )
         .at_address(&p.did, &made_up_log),
         case(
-            "35-later-version-names-another-did",
+            "21-dated-before-the-cited-did-version",
+            "The first entry is dated before the DID version it cites",
+            "The DID always listed the key. But nobody could cite that version so early, so the date is wrong.",
+            &early_text,
+            [NO, NOT_CONFIRMED],
+        )
+        .at_address(&steady.jsonl(), &early_log),
+        case(
+            "22-later-version-names-another-did",
             "A later version names a different DID from the first entry",
             "The first entry fixes the publisher. The other DID lists the key and holds the files, and still cannot take over.",
             &moved_text,
@@ -674,11 +492,11 @@ async fn links() -> Vec<Case> {
         .carried(&p.did, &p.log)
         .warns(&["publisher-changed"]),
         case(
-            "36-history-address-elsewhere",
-            "The document says its history is on another website",
-            "It must be under the address its DID gives. Otherwise a false copy could send the reader anywhere.",
+            "23-document-links-to-another-website",
+            "The document links to its history on another website",
+            "The link is only a hint. The DID's own address decides, and it holds this file.",
             &elsewhere_text,
-            [NOT_CONFIRMED, NOT_CONFIRMED],
+            [YES, YES],
         )
         .at_address(&p.did, &elsewhere),
     ]

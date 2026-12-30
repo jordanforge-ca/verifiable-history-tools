@@ -1,0 +1,27 @@
+{
+  "description": "Closing a list does not undo what it named. The reader gets a warning.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A version dated before the list was closed",
+  "warnings": [
+    "list-ended"
+  ]
+}

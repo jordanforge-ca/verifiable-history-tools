@@ -103,6 +103,25 @@ pub struct Change {
     pub signing_keys: Vec<String>,
 }
 
+/// What confirms the publisher, beyond the keys that signed the history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ConfirmedBy {
+    /// The publisher's own address holds this file.
+    Address,
+    /// The DID's list records this version.
+    List,
+}
+
+/// The newest entry of a history that the answers rely on. A later one could
+/// change them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReliedOn {
+    pub version_id: String,
+    pub time: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
@@ -111,11 +130,35 @@ pub struct Report {
     pub copy: Option<CopyInfo>,
     /// Set only when question 3 is "yes".
     pub publisher_did: Option<String>,
-    /// The `doc-vh:` name of the list the DID names, if it names one.
+    /// What confirms question 3 beyond the signing keys. Empty when nothing
+    /// does, or when question 3 is not "yes".
+    pub confirmed_by: Vec<ConfirmedBy>,
+    /// The newest DID entry and list entry given.
+    pub did_entry: Option<ReliedOn>,
+    pub list_entry: Option<ReliedOn>,
+    /// The `list-vh:` name of the list the DID names, if it names one.
     pub document_list: Option<String>,
     /// Whether that list records this version, not only the document.
     pub recorded_by_list: bool,
     pub log_id: Option<String>,
     pub changes: Vec<Change>,
     pub warnings: Vec<Warning>,
+}
+
+impl Report {
+    /// One answer for scripts: "yes" only if the file is a recorded version,
+    /// its publisher is shown, and it is not the wrong version. When the reader
+    /// asked for a version or a date (`exact`), it must be shown to be that one.
+    pub fn overall(&self, exact: bool) -> Answer {
+        let q = &self.questions;
+        let answers = [q.what.answer, q.publisher.answer, q.version.answer];
+        if answers.contains(&Answer::No) {
+            return Answer::No;
+        }
+        let needed = if exact { 3 } else { 2 };
+        if answers[..needed].contains(&Answer::CantTell) {
+            return Answer::CantTell;
+        }
+        Answer::Yes
+    }
 }

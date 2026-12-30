@@ -1,0 +1,25 @@
+{
+  "description": "One stolen list key could then name any document, so such a list is refused.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "no",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A list that needs no endorser",
+  "warnings": []
+}

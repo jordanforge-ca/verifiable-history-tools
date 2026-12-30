@@ -1,0 +1,27 @@
+{
+  "description": "The copy of the list is out of date, or the list was abandoned. Older versions still count.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "cant_tell",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The list promised a new entry every three months, and this version is dated after it stopped",
+  "warnings": [
+    "list-ended"
+  ]
+}

@@ -2,7 +2,7 @@
 
 Version 1.0
 
-Published by: did:webvh:QmSG2v8LWo12r7LCeXBtMM2WCkBx27MLVLXgnbGfjtJjDX:publisher.example
-Document history: doc-vh:QmauZESkB8427D8z343e4frzUN14nfUZoL1josFWMUWEiU
+Published by: did:webvh:QmVLMYnDp6VP94cyqWSJZMZuWXK7wYdjubALckzYa6HJbP:publisher.example
+Document history: doc-vh:QmTukAZ28zpfc57d8QqdpBt9QNMdbKs6K7SmeGmgqDWuya
 
 Check the widget before use.

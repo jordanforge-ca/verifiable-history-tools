@@ -1,0 +1,23 @@
+{
+  "description": "The reader gives the DID instead.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "did": "did:webvh:Qmamq8quAWdJiBoz7XP8ATqaSEc3ZzMxdY7UXtZAui2UJJ:publisher.example",
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "label.svg",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "A picture, whose text cannot be relied on to name its history",
+  "warnings": []
+}

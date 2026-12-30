@@ -1,0 +1,28 @@
+{
+  "description": "The publisher did publish it, so the answer stays yes, with a warning.",
+  "expected": {
+    "changes": "cant_tell",
+    "publisher": "yes",
+    "recordedByList": true,
+    "savedFiles": "yes",
+    "version": "no",
+    "what": "yes"
+  },
+  "inputs": {
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "lists": [
+      "list.jsonl"
+    ],
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The same, but the list had recorded this version first",
+  "warnings": [
+    "document-removed"
+  ]
+}

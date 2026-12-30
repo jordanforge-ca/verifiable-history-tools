@@ -1,0 +1,23 @@
+{
+  "description": "Useful when the DID came from somewhere the reader already trusts.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "yes",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "did": "did:webvh:Qmamq8quAWdJiBoz7XP8ATqaSEc3ZzMxdY7UXtZAui2UJJ:publisher.example",
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The reader says which DID they expect, and it is the publisher",
+  "warnings": []
+}

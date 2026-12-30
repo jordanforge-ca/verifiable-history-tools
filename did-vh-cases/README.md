@@ -6,7 +6,7 @@ One folder per case. The publisher's DID is a `did:vh`. What the cases show is i
 **All keys here were made from fixed public labels. Never use them for real.**
 
 Cases 01 to 15 use saved files only. Their format is in
-[`test-cases/README.md`](../test-cases/README.md). Cases 16 to 20 ask whether the
+[`test-cases/README.md`](../test-cases/README.md). Cases 16 and 17 ask whether the
 publisher is confirmed. Their format is in
 [`address-cases/README.md`](../address-cases/README.md), except that files from a
 website are in `fetched/`, because a `did:vh` DID gives no address.
@@ -17,6 +17,6 @@ website are in `fetched/`, because a `did:vh` DID gives no address.
 | 07 to 11 | The rules for the DID's own history |
 | 12, 13 | A DID that promises regular entries |
 | 14, 15 | A signed list |
-| 16 to 20 | Confirming a document with approvers or a list |
+| 16, 17 | Confirming a document, without and with a list |
 
 The cases are written by `crates/testgen/src/did_vh.rs`.

@@ -1,5 +1,5 @@
 {
-  "description": "The DID still comes first.",
+  "description": "Nobody could have cited that version so early, so the date is wrong. The answer is the same without a list (address case 21).",
   "expected": {
     "changes": "no",
     "publisher": "no",
@@ -20,6 +20,6 @@
   },
   "kind": "check",
   "status": "must-pass",
-  "title": "The list names a document that is dated before the DID existed",
+  "title": "The list names a document that is dated before the DID version it cites",
   "warnings": []
 }

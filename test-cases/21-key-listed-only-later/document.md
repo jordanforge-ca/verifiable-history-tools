@@ -2,6 +2,6 @@
 
 Version 1.1
 
-Document history: doc-vh:QmSM5EW6gHgd9qujtmGnsBcSpxZmbjNdE2FiYvtHtpZeJ4
+Document history: doc-vh:QmQeo1jC3PzTZvspQqT5xgPj2pSQmwKyXRrmQ7VViZ45RP
 
 Check the widget and its cable before use.

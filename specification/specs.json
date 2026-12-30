@@ -11,8 +11,14 @@
         "security_and_privacy.md",
         "open_questions.md",
         "definitions.md",
-        "references.md"
+        "references.md",
+        "version.md"
       ],
+      "source": {
+        "host": "github",
+        "account": "jordanforge-ca",
+        "repo": "verifiable-history-tools"
+      },
       "output_path": "./next",
       "spec_refs": [
         {

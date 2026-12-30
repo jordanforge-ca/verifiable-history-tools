@@ -1,5 +1,5 @@
 {
-  "description": "Approvers cover DID changes, not documents, so no new approval is needed.",
+  "description": "DID approvers cover DID changes, not documents, so no new approval is needed.",
   "expected": {
     "changes": "yes",
     "publisher": "yes",
@@ -20,6 +20,6 @@
   },
   "kind": "check",
   "status": "must-pass",
-  "title": "A DID with approvers, and a document version signed with a document key",
+  "title": "A DID with a DID approver, and a document version signed with a document key",
   "warnings": []
 }

@@ -13,9 +13,9 @@ an editor change line endings.
 | `expected.json` | What to check and the right answers. |
 | `document.md` | The copy being checked. |
 | `doc.jsonl` | The document history: a VH Log with the `doc-vh` extension. |
-| `doc-witness.json` | Approvals for that history, if used. |
+| `doc-witness.json` | Witness proofs for that history, if used. |
 | `did.jsonl` | A `did:webvh` or `did:vh` history. |
-| `did-witness.json` | Approvals for the DID history, if used. |
+| `did-witness.json` | Signatures of the DID approvers, if used. |
 
 Other files are named by `expected.json`.
 
@@ -58,10 +58,11 @@ Other files are named by `expected.json`.
 | `historyWitness` | Optional. |
 | `didHistories`, `didWitnesses` | Lists. Optional. |
 | `otherHistories` | Other saved copies of the history. Optional. |
-| `lists` | Copies of the DID's signed list, if it names one. Approvals are in `NAME-witness.json` beside each. Optional. |
+| `lists` | Copies of the DID's signed list, if it names one. Its endorsers' proofs are in `NAME-witness.json` beside each. Optional. |
 | `want` | `latest` (the default) or a version such as `1.0`. |
 | `date` | Ask which version applied on this date (`YYYY-MM-DD`, end of day UTC). Use instead of `want`. |
 | `logId` | Optional. The `doc-vh:` identifier the reader expects. |
+| `did` | Optional. The DID the reader expects. |
 | `now` | The time to treat as the present, so results do not change over time. |
 
 ### expected
@@ -76,7 +77,9 @@ Each answer is `yes`, `no` or `cant_tell`. All five are given for `check`.
 | `changes` | Is every change shown with the DID that signed it? |
 | `savedFiles` | Could every check be done from the saved files? |
 
-`copyVersion`, `publisherDid` and `recordedByList` are optional extra checks.
+`copyVersion`, `publisherDid`, `recordedByList` and `confirmedBy` are optional
+extra checks. `confirmedBy` is explained in
+[`address-cases/README.md`](../address-cases/README.md).
 `recordedByList` says whether the DID's list records this version, not only the
 document.
 
@@ -100,7 +103,9 @@ Codes that must be among the warnings. Extra warnings are allowed.
 | `history-forked` | Two copies verify but differ. |
 | `line-endings` | Changing CRLF to LF would give a match. |
 | `publisher-changed` | A later record names a different DID from the first. It does not count. |
-| `approvers-not-checked` | The DID names approvers for its documents. `vh check` does not check them. |
+| `keys-listed-before-list` | The DID listed keys before it named its list. An old copy of it could hide the list. |
+| `document-removed` | The document was taken off the DID's list. |
+| `list-ended` | The list was closed, or the copy given lacks an entry it promised. |
 | `version-not-recorded-by-list` | The DID's list names the document, but not this version. |
 | `copy-names-another-history` | The copy states a different `doc-vh:` identifier. |
 
@@ -118,7 +123,8 @@ See [`OPEN-QUESTIONS.md`](../OPEN-QUESTIONS.md).
 ## Adding a case
 
 Make a folder with these files. The runner finds it. Cases written by
-`crates/testgen` are rewritten when it runs, so edit them there.
+`crates/testgen` are rewritten when it runs, so edit them there. `cargo run -p
+vh-testgen -- --check` says which saved files no longer match.
 
 ## Source of the example log
 

@@ -8,7 +8,9 @@ use serde_json::Value;
 use vh_core::policy::Policies;
 use vh_core::vhlog::{self, NoExtension};
 
-use crate::{Files, Folder, check_address, media_type_for, now_from, read, read_list, want_from};
+use crate::{
+    Ask, Files, Folder, check_address, media_type_for, now_from, read, read_list, want_from,
+};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -57,6 +59,7 @@ struct Inputs {
     date: Option<String>,
     want: Option<String>,
     log_id: Option<String>,
+    did: Option<String>,
     at_address: Option<String>,
     held: Option<String>,
     now: String,
@@ -170,6 +173,7 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         let report = check_address(
             &file(document)?,
             media_type_for(Path::new(document)),
+            inputs.did.as_deref(),
             at_address.as_ref(),
             held.as_ref(),
             now,
@@ -179,10 +183,7 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         actual.insert("publisher".into(), json["publisher"]["answer"].clone());
         actual.insert("newest".into(), json["newest"]["answer"].clone());
         actual.insert("copyVersion".into(), json["copyVersion"].clone());
-        let confirmed_by = json["confirmedBy"].as_array().ok_or("no confirmedBy")?;
-        let confirmed_by: Vec<&str> = confirmed_by.iter().filter_map(Value::as_str).collect();
-        actual.insert("confirmedBy".into(), confirmed_by.join(", ").into());
-        actual.insert("approvals".into(), json["approvals"]["given"].clone());
+        actual.insert("confirmedBy".into(), confirmed_by(&json)?.into());
         let warnings = report.warnings.iter().map(|w| w.code.to_string()).collect();
         (actual, warnings)
     } else if case.kind == Kind::Vhlog {
@@ -222,7 +223,14 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
                 .collect::<Result<_, _>>()?,
         };
         let want = want_from(inputs.want.as_deref(), inputs.date.as_deref())?;
-        let report = loaded.check(want, inputs.log_id.as_deref(), now, &Policies::default());
+        let ask = Ask {
+            want,
+            log_id: inputs.log_id.as_deref(),
+            did: inputs.did.as_deref(),
+            now,
+            confirm: false,
+        };
+        let report = loaded.check(ask, None, &Policies::default());
         let json = serde_json::to_value(&report).map_err(|e| e.to_string())?;
         let mut actual = serde_json::Map::new();
         for (name, finding) in json["questions"].as_object().ok_or("no questions")? {
@@ -231,6 +239,7 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         actual.insert("copyVersion".into(), json["copy"]["version"].clone());
         actual.insert("publisherDid".into(), json["publisherDid"].clone());
         actual.insert("recordedByList".into(), json["recordedByList"].clone());
+        actual.insert("confirmedBy".into(), confirmed_by(&json)?.into());
         let warnings = report.warnings.iter().map(|w| w.code.to_string()).collect();
         (actual, warnings)
     };
@@ -243,7 +252,6 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         "savedFiles",
         "newest",
         "confirmedBy",
-        "approvals",
         "copyVersion",
         "publisherDid",
         "recordedByList",
@@ -291,6 +299,12 @@ fn run_case(folder: &Path, case: &Case) -> Result<Outcome, String> {
         missing_warnings,
         warnings,
     })
+}
+
+fn confirmed_by(report: &Value) -> Result<String, String> {
+    let all = report["confirmedBy"].as_array().ok_or("no confirmedBy")?;
+    let names: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
+    Ok(names.join(", "))
 }
 
 fn short(value: &str) -> String {

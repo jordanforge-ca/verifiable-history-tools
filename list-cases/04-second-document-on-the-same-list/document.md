@@ -2,7 +2,7 @@
 
 Version 2.0
 
-Published by: did:webvh:QmSG2v8LWo12r7LCeXBtMM2WCkBx27MLVLXgnbGfjtJjDX:publisher.example
-Document history: doc-vh:QmVcHZbzp3TC6nbh5i1i1iEY5ENpCoyogJLSR4q2SWuty1
+Published by: did:webvh:QmVLMYnDp6VP94cyqWSJZMZuWXK7wYdjubALckzYa6HJbP:publisher.example
+Document history: doc-vh:QmeM2HccqmK5VNCRgVm74vAkT2e1tsDu2BnuMnDtSPGq94
 
 Check the widget and its cable.

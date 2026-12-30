@@ -1,0 +1,23 @@
+{
+  "description": "The history is sound, but someone else published it.",
+  "expected": {
+    "changes": "yes",
+    "publisher": "no",
+    "savedFiles": "yes",
+    "version": "cant_tell",
+    "what": "yes"
+  },
+  "inputs": {
+    "did": "did:web:other.example",
+    "didHistories": [
+      "did.jsonl"
+    ],
+    "document": "document.md",
+    "history": "doc.jsonl",
+    "now": "2026-12-01T00:00:00Z"
+  },
+  "kind": "check",
+  "status": "must-pass",
+  "title": "The reader expects another DID",
+  "warnings": []
+}

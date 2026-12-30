@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::keys;
 use crate::time;
-use crate::vhlog::{Entry, Extension};
+use crate::vhlog::{self, Entry, Extension};
 
 pub const PREFIX: &str = "doc-vh:";
 
@@ -152,4 +152,24 @@ pub fn identifiers_in(document: &[u8]) -> Vec<String> {
         }
     }
     found
+}
+
+/// Which of these histories to check a document against: the one it names, or
+/// else one that records it, or else the first. Nothing is verified here.
+pub fn choose<'a>(document: &[u8], histories: impl Iterator<Item = &'a [u8]>) -> Option<usize> {
+    let named = identifiers_in(document);
+    let hash = keys::multihash(document);
+    let holds = |log: &[u8], text: &str| log.windows(text.len()).any(|w| w == text.as_bytes());
+    let rank = |log: &[u8]| {
+        let first: Option<Value> = vhlog::split_lines(log)
+            .first()
+            .and_then(|line| serde_json::from_slice(line).ok());
+        let scid = first.and_then(|f| f["parameters"]["scid"].as_str().map(str::to_string));
+        let is_named = scid.is_some_and(|scid| named.contains(&scid));
+        (is_named, holds(log, &hash))
+    };
+    histories
+        .enumerate()
+        .max_by_key(|(index, log)| (rank(log), std::cmp::Reverse(*index)))
+        .map(|(index, _)| index)
 }
